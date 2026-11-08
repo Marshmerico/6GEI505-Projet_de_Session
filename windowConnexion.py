@@ -1,0 +1,46 @@
+from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout
+from PyQt6.QtCore import Qt
+
+from windowPrincipal import WindowPrincipal
+
+class WindowConnexion(QWidget):
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("Gestionnaire de Projet")
+        self.setFixedSize(400,200)
+
+        label_titre = QLabel("Connexion", self)
+        label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
+
+        self.label_nom = QLabel("Nom d'utilisateur : ", self)
+        self.textbox_nom = QLineEdit(self)
+        self.label_mdp = QLabel("Mot de passe : ", self)
+        self.textbox_mdp = QLineEdit(self)
+
+        self.btn_connexion = QPushButton("Connexion", self)
+        self.btn_connexion.clicked.connect(self.connexion)
+
+        self.layout_grid = QGridLayout()
+        self.layout_grid.addWidget(self.label_nom,0,0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        self.layout_grid.addWidget(self.textbox_nom,  0, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.layout_grid.addWidget(self.label_mdp, 1, 0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        self.layout_grid.addWidget(self.textbox_mdp, 1, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
+
+        layout_principal = QVBoxLayout()
+        layout_principal.addWidget(label_titre, 0)
+        layout_principal.addLayout(self.layout_grid)
+        layout_principal.addWidget(self.btn_connexion, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.setLayout(layout_principal)
+
+    def connexion(self):
+        self.page_principal = WindowPrincipal()
+        self.page_principal.show()
+        self.close()
+        
+
+        
+
+

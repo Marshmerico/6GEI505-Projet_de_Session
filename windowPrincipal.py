@@ -1,0 +1,53 @@
+from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget, QLineEdit, QGridLayout
+from PyQt6.QtCore import Qt
+
+from windowAccueil import WindowAccueil
+from windowListEmployes import WindowListEmployes
+
+class WindowPrincipal(QWidget):
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("Gestionnaire de Projet")
+        self.setFixedSize(900,600)
+                
+        self.btn_accueil = QPushButton("Accueil")
+        self.btn_employe = QPushButton("Employé")
+        self.btn_feuille_de_temps = QPushButton("Feuille de temps")
+        self.btn_deconnexion = QPushButton("Deconnexion")
+        self.btn_deconnexion.clicked.connect(self.deconnexion)
+
+        self.label_nom = QLabel("<Nom utilisateur>")
+        self.label_role = QLabel("(<Role>)")
+
+        self.layout_entete = QHBoxLayout()
+        self.layout_entete.addWidget(self.btn_accueil)
+        self.layout_entete.addWidget(self.btn_employe)
+        self.layout_entete.addWidget(self.btn_feuille_de_temps)
+        self.layout_entete.addWidget(self.btn_deconnexion)
+        self.layout_entete.addStretch()
+        self.layout_entete.addWidget(self.label_nom)
+        self.layout_entete.addWidget(self.label_role)
+
+        self.pages = QStackedWidget()
+        self.page_accueil = WindowAccueil()
+        self.page_list_employe = WindowListEmployes()
+
+        self.pages.addWidget(self.page_accueil)
+        self.pages.addWidget(self.page_list_employe)
+
+        layout_principal = QVBoxLayout(self)
+        layout_principal.addLayout(self.layout_entete)
+        layout_principal.addWidget(self.pages)
+
+        self.btn_accueil.clicked.connect(lambda : self.pages.setCurrentIndex(0))
+        self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
+        #self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
+
+        self.setLayout(layout_principal)
+
+    def deconnexion(self):
+        from app import WindowConnexion
+        self.fenetre_connexion = WindowConnexion()
+        self.fenetre_connexion.show()
+        self.close()
