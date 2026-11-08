@@ -1,8 +1,10 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
 
+from role import Role
+
 class WindowAccueil(QWidget):
-    def __init__(self):
+    def __init__(self, role : Role):
         super().__init__()
 
         label_titre = QLabel("Accueil", self)
@@ -24,6 +26,9 @@ class WindowAccueil(QWidget):
         self.liste_projets.addItems(self.liste_initial_projet)
 
         self.btn_new_projet = QPushButton("Nouveau projet")
+
+        if role == Role.Employé:
+            self.btn_new_projet.setVisible(False)
 
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)

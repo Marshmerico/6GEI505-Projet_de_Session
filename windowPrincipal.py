@@ -1,11 +1,11 @@
-from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget, QLineEdit, QGridLayout
-from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
 
+from role import Role
 from windowAccueil import WindowAccueil
 from windowListEmployes import WindowListEmployes
 
 class WindowPrincipal(QWidget):
-    def __init__(self):
+    def __init__(self, role : Role):
         super().__init__()
 
         self.setWindowTitle("Gestionnaire de Projet")
@@ -17,8 +17,11 @@ class WindowPrincipal(QWidget):
         self.btn_deconnexion = QPushButton("Deconnexion")
         self.btn_deconnexion.clicked.connect(self.deconnexion)
 
+        if role == Role.Employé:
+            self.btn_employe.setVisible(False)
+
         self.label_nom = QLabel("<Nom utilisateur>")
-        self.label_role = QLabel("(<Role>)")
+        self.label_role = QLabel(f"({role.name})")
 
         self.layout_entete = QHBoxLayout()
         self.layout_entete.addWidget(self.btn_accueil)
@@ -30,7 +33,7 @@ class WindowPrincipal(QWidget):
         self.layout_entete.addWidget(self.label_role)
 
         self.pages = QStackedWidget()
-        self.page_accueil = WindowAccueil()
+        self.page_accueil = WindowAccueil(role)
         self.page_list_employe = WindowListEmployes()
 
         self.pages.addWidget(self.page_accueil)

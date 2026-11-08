@@ -2,6 +2,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
 
 from windowPrincipal import WindowPrincipal
+from role import Role
 
 class WindowConnexion(QWidget):
     def __init__(self):
@@ -36,7 +37,8 @@ class WindowConnexion(QWidget):
         self.setLayout(layout_principal)
 
     def connexion(self):
-        self.page_principal = WindowPrincipal()
+        role = Role.Employé #Pour test
+        self.page_principal = WindowPrincipal(role)
         self.page_principal.show()
         self.close()
         
