@@ -6,7 +6,8 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPushButton,
     QFormLayout,
-    QComboBox,\
+    QComboBox,
+    QHBoxLayout,
 )
 
 from PyQt6.QtGui import QPixmap
@@ -46,9 +47,12 @@ class WindowCreationEmploye(QWidget):
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(self.close)
-        disposition.addWidget(boutonAnnuler)
         boutonCreer = QPushButton("Créer")
-        disposition.addWidget(boutonCreer)
+
+        boutons = QHBoxLayout()
+        boutons.addWidget(boutonAnnuler)
+        boutons.addWidget(boutonCreer)
+        disposition.addLayout(boutons)
 
 app = QApplication(sys.argv)
 window = WindowCreationEmploye()

@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, QLineEdit
+from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
 
 from role import Role
@@ -16,6 +16,17 @@ class WindowAccueil(QWidget):
         self.textbox_recherche.setFixedWidth(600)
         self.textbox_recherche.textChanged.connect(self.filter_projets)
 
+        label_recherche = QLabel("Recherche :")
+
+        recherche = QHBoxLayout()
+        recherche.addStretch()
+        recherche.addWidget(label_recherche)
+        recherche.addWidget(self.textbox_recherche)
+        recherche.addStretch()
+
+        label_projets = QLabel("Liste des projets")
+        label_projets.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
         self.liste_projets = QListWidget()
         self.liste_projets.setFixedWidth(600)
         self.liste_projets.setFixedHeight(400)
@@ -32,7 +43,8 @@ class WindowAccueil(QWidget):
 
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)
-        layout_principal.addWidget(self.textbox_recherche, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout_principal.addLayout(recherche)
+        layout_principal.addWidget(label_projets)
         layout_principal.addWidget(self.liste_projets, alignment=Qt.AlignmentFlag.AlignCenter)
         layout_principal.addWidget(self.btn_new_projet, alignment=Qt.AlignmentFlag.AlignCenter)
 
