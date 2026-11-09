@@ -37,16 +37,6 @@ class WindowFeuilledeTemps(QMainWindow):
 
         disposition = QVBoxLayout(contenu)
 
-        rangeeDuHaut = QHBoxLayout()
-        rangeeDuHaut.addWidget(QPushButton("Accueil"))
-        rangeeDuHaut.addWidget(QPushButton("Employé"))
-        rangeeDuHaut.addWidget(QPushButton("Feuille de temps"))
-        rangeeDuHaut.addWidget(QPushButton("Déconnexion"))
-
-        rangeeDuHaut.addStretch()       
-        rangeeDuHaut.addWidget(QLabel("< Nom Utilisateur > ( <Role>)"))
-        disposition.addLayout(rangeeDuHaut)
-        
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
@@ -172,9 +162,9 @@ class WindowFeuilledeTemps(QMainWindow):
             self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))
             self.afficherSemaine()
 
-
-app = QApplication(sys.argv)
-window = WindowFeuilledeTemps()
-#window = WindowFeuilledeTemps(vueRole=True)
-window.show()
-sys.exit(app.exec())
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = WindowFeuilledeTemps()
+    #window = WindowFeuilledeTemps(vueRole=True)
+    window.show()
+    sys.exit(app.exec())

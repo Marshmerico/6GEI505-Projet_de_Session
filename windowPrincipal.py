@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStac
 from role import Role
 from windowAccueil import WindowAccueil
 from windowListEmployes import WindowListEmployes
+from WindowFeuilleDeTemps import WindowFeuilledeTemps
 
 class WindowPrincipal(QWidget):
     def __init__(self, role : Role):
@@ -35,9 +36,11 @@ class WindowPrincipal(QWidget):
         self.pages = QStackedWidget()
         self.page_accueil = WindowAccueil(role)
         self.page_list_employe = WindowListEmployes()
+        self.page_feuille_de_temps = WindowFeuilledeTemps(vueRole=(role != Role.Employé))
 
         self.pages.addWidget(self.page_accueil)
         self.pages.addWidget(self.page_list_employe)
+        self.pages.addWidget(self.page_feuille_de_temps)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -45,12 +48,12 @@ class WindowPrincipal(QWidget):
 
         self.btn_accueil.clicked.connect(lambda : self.pages.setCurrentIndex(0))
         self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
-        #self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
+        self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
 
         self.setLayout(layout_principal)
 
     def deconnexion(self):
-        from app import WindowConnexion
+        from windowConnexion import WindowConnexion
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
