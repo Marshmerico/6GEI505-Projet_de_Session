@@ -28,6 +28,7 @@ class WindowConnexion(QWidget):
         self.layout_grid.addWidget(self.textbox_nom,  0, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
         self.layout_grid.addWidget(self.label_mdp, 1, 0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
         self.layout_grid.addWidget(self.textbox_mdp, 1, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.textbox_mdp.setEchoMode(QLineEdit.EchoMode.Password)
 
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre, 0)
