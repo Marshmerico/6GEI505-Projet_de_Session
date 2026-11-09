@@ -1,7 +1,7 @@
 import sys
 from PyQt6.QtWidgets import QApplication
-#from WindowCreationEmploye import WindowCreationEmploye
-from WindowAccueil import WindowAccueil
+#from WindowCreationEmployeSimon import WindowCreationEmploye
+from WindowAccueilSimon import WindowAccueil
 
 app = QApplication(sys.argv)
 #window = WindowCreationEmploye()
