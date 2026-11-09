@@ -16,6 +16,7 @@ from PyQt6.QtCore import Qt
 import sys
 import hashlib
 from database import ouvrir_connexion
+import mysql.connector
 
 class WindowCreationEmploye(QWidget):
     def __init__(self):
@@ -78,10 +79,18 @@ class WindowCreationEmploye(QWidget):
             return
         
         mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
-        connexion = ouvrir_connexion() 
-        curseur=connexion.cursor()
-        curseur.execute("INSERT INTO UTILISATEUR (nom, prenom, courriel, id_role, mot_de_passe_hash) VALUES (%s, %s, %s, %s, %s)", (nom, prenom, courriel, role_id, mdp_hash))
-        connexion.commit()
+        
+        try:
+            connexion = ouvrir_connexion() 
+            curseur=connexion.cursor()
+            curseur.execute("INSERT INTO UTILISATEUR (nom, prenom, courriel, id_role, mot_de_passe_hash) VALUES (%s, %s, %s, %s, %s)", (nom, prenom, courriel, role_id, mdp_hash))
+            connexion.commit()
+        except mysql.connector.IntegrityError:
+            QMessageBox.warning(self, "Erreur", "Courriel déjà utilisé. Veuillez en choisir un autre.")
+            return
+        except mysql.connector.Error:
+            QMessageBox.critical(self, "Erreur", " Impossible de créer l'employé. Vérifiez la base de données et réessayez")
+            return
         connexion.close()
 
         QMessageBox.information(self, "Succès", "L'employé a été créé avec succès.")
