@@ -8,11 +8,14 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QComboBox,
     QHBoxLayout,
+    QMessageBox,
 )
 
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
 import sys
+import hashlib
+from database import ouvrir_connexion
 
 class WindowCreationEmploye(QWidget):
     def __init__(self):
@@ -31,30 +34,61 @@ class WindowCreationEmploye(QWidget):
         formulaire = QFormLayout()
         self.nomEdit = QLineEdit()
         self.prenomEdit = QLineEdit()
+        self.courrielEdit = QLineEdit()
 
         self.role = QComboBox()
-        self.role.addItems(["Employé", "Administateur","Gestionnaire"])
+        self.role.addItem("Employé", 3)
+        self.role.addItem("Gestionnaire", 2)
+        self.role.addItem("Administrateur", 1)
+
+
 
         self.motDePasseEdit = QLineEdit()
         self.motDePasseEdit.setEchoMode(QLineEdit.EchoMode.Password)
 
         formulaire.addRow("Nom:", self.nomEdit)
         formulaire.addRow("Prénom:", self.prenomEdit)
+        formulaire.addRow("Courriel:", self.courrielEdit)
         formulaire.addRow("Rôle:", self.role)
         formulaire.addRow("Mot de passe:", self.motDePasseEdit)
+
 
         disposition.addLayout(formulaire)
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(self.close)
-        boutonCreer = QPushButton("Créer")
+        self.boutonCreer = QPushButton("Créer")
+        self.boutonCreer.clicked.connect(self.creer)
+
 
         boutons = QHBoxLayout()
         boutons.addWidget(boutonAnnuler)
-        boutons.addWidget(boutonCreer)
+        boutons.addWidget(self.boutonCreer)
         disposition.addLayout(boutons)
 
-app = QApplication(sys.argv)
-window = WindowCreationEmploye()
-window.show()
-sys.exit(app.exec())
+    def creer(self):
+        nom = self.nomEdit.text()
+        prenom = self.prenomEdit.text()
+        courriel = self.courrielEdit.text()
+        role_id = self.role.currentData()
+        mot_de_passe = self.motDePasseEdit.text()
+
+        if not nom or not prenom or not courriel or not mot_de_passe:
+            QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
+            return
+        
+        mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
+        connexion = ouvrir_connexion() 
+        curseur=connexion.cursor()
+        curseur.execute("INSERT INTO UTILISATEUR (nom, prenom, courriel, id_role, mot_de_passe_hash) VALUES (%s, %s, %s, %s, %s)", (nom, prenom, courriel, role_id, mdp_hash))
+        connexion.commit()
+        connexion.close()
+
+        QMessageBox.information(self, "Succès", "L'employé a été créé avec succès.")
+        self.close()
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = WindowCreationEmploye()
+    window.show()
+    sys.exit(app.exec())
