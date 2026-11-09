@@ -1,5 +1,7 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
+from WindowCreationEmploye import WindowCreationEmploye
+
 
 class WindowListEmployes(QWidget):
     def __init__(self):
@@ -23,7 +25,8 @@ class WindowListEmployes(QWidget):
         self.liste_initial_projet = ["Camille Barrette", "Emeric Renaud", "Simon-Olivier Larouche", "Simon Hamel", "Camille Simard"]
         self.liste_employes.addItems(self.liste_initial_projet)
 
-        self.btn_new_employe = QPushButton("Nouveau employé")
+        self.btn_new_employe = QPushButton("Nouveau employé")   
+        self.btn_new_employe.clicked.connect(self.ouvrir_creation_employe)
 
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)
@@ -32,6 +35,11 @@ class WindowListEmployes(QWidget):
         layout_principal.addWidget(self.btn_new_employe, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.setLayout(layout_principal)
+
+    def ouvrir_creation_employe(self):
+        self.fenetre_creation_employe = WindowCreationEmploye()
+        self.fenetre_creation_employe.show()
+
 
     def filter_employes(self,text):
         self.liste_employes.clear()

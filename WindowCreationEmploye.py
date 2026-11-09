@@ -88,8 +88,10 @@ class WindowCreationEmploye(QWidget):
         except mysql.connector.IntegrityError:
             QMessageBox.warning(self, "Erreur", "Courriel déjà utilisé. Veuillez en choisir un autre.")
             return
-        except mysql.connector.Error:
-            QMessageBox.critical(self, "Erreur", " Impossible de créer l'employé. Vérifiez la base de données et réessayez")
+        except mysql.connector.Error as erreur:
+            print (erreur)
+            QMessageBox.critical(self, "Erreur", " Impossible de créer l'employé. Vérifiez la base de données et réessayez.")
+           
             return
         connexion.close()
 
