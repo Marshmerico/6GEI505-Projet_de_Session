@@ -63,10 +63,16 @@ class WindowProjet(QWidget):
 
         boutons = QHBoxLayout()
         boutons.addStretch()
-        boutons.addWidget(QPushButton("Supprimer"))
-        boutons.addWidget(QPushButton("Modifier"))
-        boutons.addWidget(QPushButton("Ouvrir"))
 
+    
+        self.bouton_supprimer = QPushButton("Supprimer")
+        boutons.addWidget(self.bouton_supprimer)
+        self.bouton_supprimer.setVisible(role != Role.Employé)
+        self.bouton_modifier = QPushButton("Modifier")
+        self.bouton_modifier.setVisible(role != Role.Employé)
+        boutons.addWidget(self.bouton_modifier)
+        self.bouton_ouvrir = QPushButton("Ouvrir")
+        boutons.addWidget(self.bouton_ouvrir)
 
         layout = QVBoxLayout(self)
         layout.addLayout(header)

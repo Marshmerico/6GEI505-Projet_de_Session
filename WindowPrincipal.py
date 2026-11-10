@@ -4,6 +4,7 @@ from Role import Role
 from WindowAccueil import WindowAccueil
 from WindowListEmployes import WindowListEmployes
 from WindowFeuilleDeTemps import WindowFeuilledeTemps
+from WindowProjet import WindowProjet
 
 class WindowPrincipal(QWidget):
     def __init__(self, role : Role):
@@ -50,6 +51,10 @@ class WindowPrincipal(QWidget):
         self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
         self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
 
+        self.page_projet = WindowProjet(role)
+        self.pages.addWidget(self.page_projet)
+        self.page_accueil.liste_projets.itemClicked.connect(self.ouvrir_projet)
+
         self.setLayout(layout_principal)
 
     def deconnexion(self):
@@ -57,3 +62,6 @@ class WindowPrincipal(QWidget):
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
+    def ouvrir_projet(self, projet):
+        self.page_projet.afficher_projet(projet.text())
+        self.pages.setCurrentIndex(3)
