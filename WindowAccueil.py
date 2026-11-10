@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
 
-from role import Role
+from Role import Role
 from WindowCreationProjet import WindowCreationProjet
 
 

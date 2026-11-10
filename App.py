@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import QApplication
-from windowConnexion import WindowConnexion
+from WindowConnexion import WindowConnexion
 
 
 app = QApplication([])

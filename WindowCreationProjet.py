@@ -73,7 +73,6 @@ class WindowCreationProjet(QWidget):
             QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
             return
 
-        # Ici, vous pouvez ajouter le code pour enregistrer le projet dans la base de données ou effectuer d'autres actions nécessaires.
 
         QMessageBox.information(self, "Succès", f"Le projet '{nom}' a été créé avec succès.")
         self.close()

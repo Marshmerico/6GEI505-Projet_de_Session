@@ -15,7 +15,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
 import sys
 import hashlib
-from database import ouvrir_connexion
+from Database import ouvrir_connexion
 import mysql.connector
 
 class WindowCreationEmploye(QWidget):
