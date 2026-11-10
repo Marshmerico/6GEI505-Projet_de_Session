@@ -1,9 +1,12 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, QLineEdit
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from WindowCreationEmploye import WindowCreationEmploye
 
 
 class WindowListEmployes(QWidget):
+
+    employeSelectionne = pyqtSignal(str)
+
     def __init__(self):
         super().__init__()
 
@@ -19,11 +22,11 @@ class WindowListEmployes(QWidget):
         self.liste_employes = QListWidget()
         self.liste_employes.setFixedWidth(600)
         self.liste_employes.setFixedHeight(400)
-        self.liste_employes.itemClicked.connect(self.open_window_employe)
 
         #Projet pour test d'affichage
         self.liste_initial_projet = ["Camille Barrette", "Emeric Renaud", "Simon-Olivier Larouche", "Simon Hamel", "Camille Simard"]
         self.liste_employes.addItems(self.liste_initial_projet)
+        self.liste_employes.itemDoubleClicked.connect(self.transmettre_employe_selectionne)
 
         self.btn_new_employe = QPushButton("Nouveau employé")   
         self.btn_new_employe.clicked.connect(self.ouvrir_creation_employe)
@@ -48,5 +51,6 @@ class WindowListEmployes(QWidget):
             if text.lower() in employe.lower():
                 self.liste_employes.addItem(employe)
 
-    def open_window_employe(self, employe):
-        nom_employe = employe.text()
+    def transmettre_employe_selectionne(self, item):
+        self.employeSelectionne.emit(item.text())   
+

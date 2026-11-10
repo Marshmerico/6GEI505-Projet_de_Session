@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
+from PyQt6.QtWidgets import QLabel, QMessageBox, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
 
 from role import Role
 from windowAccueil import WindowAccueil
@@ -21,6 +21,8 @@ class WindowPrincipal(QWidget):
 
         if role == Role.Employé:
             self.btn_employe.setVisible(False)
+        else:
+            self.btn_feuille_de_temps.setVisible(False)
 
         self.label_nom = QLabel("<Nom utilisateur>")
         self.label_role = QLabel(f"({role.name})")
@@ -38,11 +40,12 @@ class WindowPrincipal(QWidget):
         self.page_accueil = WindowAccueil(role)
         self.page_list_employe = WindowListEmployes()
         self.page_feuille_de_temps = WindowFeuilledeTemps(vueRole=(role != Role.Employé))
+        self.page_projet = WindowProjet(role)
 
         self.pages.addWidget(self.page_accueil)
         self.pages.addWidget(self.page_list_employe)
         self.pages.addWidget(self.page_feuille_de_temps)
-        self.page_list_employe.liste_employes.itemClicked.connect(self.ouvrir_employe)
+        self.pages.addWidget(self.page_projet)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -51,24 +54,21 @@ class WindowPrincipal(QWidget):
         self.btn_accueil.clicked.connect(lambda : self.pages.setCurrentIndex(0))
         self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
         self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
-
-        self.page_projet = WindowProjet(role)
-        self.pages.addWidget(self.page_projet)
-        self.page_employe = WindowFeuilledeTemps(vueRole=True)
-        self.pages.addWidget(self.page_employe)
-        self.page_accueil.liste_projets.itemClicked.connect(self.ouvrir_projet)
+        self.page_list_employe.employeSelectionne.connect(self.ouvrir_feuille_temps_employe)
+        self.page_accueil.projet_selectionne.connect(self.ouvrir_projet)
 
         self.setLayout(layout_principal)
+
+    def ouvrir_feuille_temps_employe(self, employe):
+        self.page_feuille_de_temps.afficher_employe(employe)
+        self.pages.setCurrentWidget(self.page_feuille_de_temps)
+
+    def ouvrir_projet(self, nom):
+        self.page_projet.afficher_projet(nom)
+        self.pages.setCurrentIndex(3)
 
     def deconnexion(self):
         from windowConnexion import WindowConnexion
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
-
-    def ouvrir_projet(self, projet):
-        self.page_projet.afficher_projet(projet.text())
-        self.pages.setCurrentIndex(3)
-
-    def ouvrir_employe(self, employe):
-        self.pages.setCurrentIndex(4)
