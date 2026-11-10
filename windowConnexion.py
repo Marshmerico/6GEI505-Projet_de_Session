@@ -1,8 +1,8 @@
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout
 from PyQt6.QtCore import Qt
 
-from WindowPrincipal import WindowPrincipal
-from Role import Role
+from windowPrincipal import WindowPrincipal
+from role import Role
 
 class WindowConnexion(QWidget):
     def __init__(self):

@@ -11,8 +11,8 @@
 )
 import sys
 from PyQt6.QtCore import Qt
-from WindowCreationTache import WindowCreationTache
-from Role import Role
+from windowCreationTache import WindowCreationTache
+from role import Role
 
 
 class WindowProjet(QWidget):

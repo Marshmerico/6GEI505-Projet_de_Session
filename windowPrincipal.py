@@ -1,10 +1,10 @@
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
 
-from Role import Role
-from WindowAccueil import WindowAccueil
-from WindowListEmployes import WindowListEmployes
+from role import Role
+from windowAccueil import WindowAccueil
+from windowListEmployes import WindowListEmployes
 from WindowFeuilleDeTemps import WindowFeuilledeTemps
-from WindowProjet import WindowProjet
+from windowProjet import WindowProjet
 
 class WindowPrincipal(QWidget):
     def __init__(self, role : Role):
@@ -61,7 +61,7 @@ class WindowPrincipal(QWidget):
         self.setLayout(layout_principal)
 
     def deconnexion(self):
-        from WindowConnexion import WindowConnexion
+        from windowConnexion import WindowConnexion
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
