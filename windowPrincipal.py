@@ -4,6 +4,7 @@ from role import Role
 from windowAccueil import WindowAccueil
 from windowListEmployes import WindowListEmployes
 from WindowFeuilleDeTemps import WindowFeuilledeTemps
+from windowProjet import windowProjet
 
 class WindowPrincipal(QWidget):
     def __init__(self, role : Role):
@@ -39,10 +40,12 @@ class WindowPrincipal(QWidget):
         self.page_accueil = WindowAccueil(role)
         self.page_list_employe = WindowListEmployes()
         self.page_feuille_de_temps = WindowFeuilledeTemps(vueRole=(role != Role.Employé))
+        self.page_projet = windowProjet(role)
 
         self.pages.addWidget(self.page_accueil)
         self.pages.addWidget(self.page_list_employe)
         self.pages.addWidget(self.page_feuille_de_temps)
+        self.pages.addWidget(self.page_projet)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -52,7 +55,7 @@ class WindowPrincipal(QWidget):
         self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
         self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
         self.page_list_employe.employeSelectionne.connect(self.ouvrir_feuille_temps_employe)
-        self.page_accueil.projetSelectionne.connect(self.ouvrir_projet)
+        self.page_accueil.projet_selectionne.connect(self.ouvrir_projet)
 
         self.setLayout(layout_principal)
 
@@ -60,14 +63,9 @@ class WindowPrincipal(QWidget):
         self.page_feuille_de_temps.afficher_employe(employe)
         self.pages.setCurrentWidget(self.page_feuille_de_temps)
 
-    ################################################################################
-    def ouvrir_projet(self, projet):
-        QMessageBox.information(
-            self,                  
-            "Ce qu'il va arriver",  
-            f"Ouverture de la page du projet {projet}"  
-    )
-    ################################################################################
+    def ouvrir_projet(self, nom):
+        self.page_projet.afficher_projet(nom)
+        self.pages.setCurrentIndex(3)
 
     def deconnexion(self):
         from windowConnexion import WindowConnexion
