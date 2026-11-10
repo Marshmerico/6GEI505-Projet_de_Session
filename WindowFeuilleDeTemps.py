@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QDateEdit,
     QComboBox,
+    QMessageBox,
 )
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta
@@ -128,7 +129,7 @@ class WindowFeuilledeTemps(QMainWindow):
             ligne = []
             for debut, fin, projet in saisie:
                 ligne.append(f"{debut.strftime('%H:%M')} - {fin.strftime('%H:%M')} ({projet})")
-                self.tableau.setItem(0, i, QTableWidgetItem("\n".join(ligne)))
+            self.tableau.setItem(0, i, QTableWidgetItem("\n".join(ligne)))
     def ajouterHeure(self):
 
         fenetre = QDialog(self)
@@ -171,6 +172,9 @@ class WindowFeuilledeTemps(QMainWindow):
             jour = enterDate.date().toPyDate()
             debut = entrerHeureDebut.time().toPyTime()
             fin = entrerHeureFin.time().toPyTime()
+            if fin <= debut:
+                QMessageBox.warning(self, "Erreur", "L'heure de fin doit être après l'heure de début.")
+                return
             projet = enterProjet.currentText()
 
             self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))
