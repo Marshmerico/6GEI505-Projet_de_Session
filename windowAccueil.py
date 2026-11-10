@@ -1,9 +1,12 @@
-from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
-from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QLabel, QListWidget, QMessageBox, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
+from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 
 class WindowAccueil(QWidget):
+
+    projetSelectionne = pyqtSignal(str)
+
     def __init__(self, role : Role):
         super().__init__()
 
@@ -29,14 +32,15 @@ class WindowAccueil(QWidget):
 
         self.liste_projets = QListWidget()
         self.liste_projets.setFixedWidth(600)
-        self.liste_projets.setFixedHeight(400)
-        self.liste_projets.itemClicked.connect(self.open_window_projet)
+        self.liste_projets.setFixedHeight(350)
+        self.liste_projets.itemDoubleClicked.connect(self.transmettre_projet_selectionne)
 
         #Projet pour test d'affichage
         self.liste_initial_projet = ["Projet 1", "Projet 2", "Projet 3", "test 1", "test 2"]
         self.liste_projets.addItems(self.liste_initial_projet)
 
         self.btn_new_projet = QPushButton("Nouveau projet")
+        self.btn_new_projet.clicked.connect(self.ouvrir_page_new_projet)
 
         if role == Role.Employé:
             self.btn_new_projet.setVisible(False)
@@ -57,5 +61,14 @@ class WindowAccueil(QWidget):
             if text.lower() in projet.lower():
                 self.liste_projets.addItem(projet)
 
-    def open_window_projet(self, projet):
-        nom_projet = projet.text()
+    def transmettre_projet_selectionne(self, item):
+        self.projetSelectionne.emit(item.text()) 
+
+    ################################################################################
+    def ouvrir_page_new_projet(self):
+        QMessageBox.information(
+            self,                  
+            "Ce qu'il va arriver",  
+            "Ouverture de la page new projet"  
+        )
+    ################################################################################

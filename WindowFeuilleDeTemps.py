@@ -1,5 +1,4 @@
 from PyQt6.QtWidgets import (
-    QApplication,
     QMainWindow,
     QTimeEdit,
     QWidget,
@@ -16,10 +15,9 @@ from PyQt6.QtWidgets import (
     QDateEdit,
     QComboBox,
 )
-from datetime import date, timedelta
-from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
-import sys
+from datetime import date, timedelta
+
 
 class WindowFeuilledeTemps(QMainWindow):
     def __init__(self, vueRole=False):
@@ -30,21 +28,24 @@ class WindowFeuilledeTemps(QMainWindow):
         else:
             self.setWindowTitle("Feuille de temps (Employé)")
 
-        self.resize(1000, 500)
+        label_titre = QLabel("Feuille de temps", self)
+        label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
         contenu = QWidget()
         self.setCentralWidget(contenu)
 
         disposition = QVBoxLayout(contenu)
+        disposition.addWidget(label_titre)
 
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
-            projetComboBox = QComboBox()
-            projetComboBox.addItems(["Projet1", "Projet2", "Projet3"])
+            projetComboBox = QLabel("<Liste projet de l'employé>")
+
+            self.label_nom = QLabel("<Nom>")
             
-            donnerEmploye.addRow("Nom:", QLabel("<Nom>"))
-            donnerEmploye.addRow("Prénom:", QLabel("<Prénom>"))
+            donnerEmploye.addRow("Nom:", self.label_nom)
             donnerEmploye.addRow("liste des projets:", projetComboBox)
             disposition.addLayout(donnerEmploye)
 
@@ -139,12 +140,16 @@ class WindowFeuilledeTemps(QMainWindow):
         entrerHeureFin.setDisplayFormat("HH:mm")
 
         enterProjet = QComboBox()
-        enterProjet.addItems(["A", "B", "C", "D"])  
+        enterProjet.addItems(["A", "B", "C", "D"])
+
+        enterTache = QComboBox()
+        enterTache.addItems(["1", "2", "3", "4"]) 
 
         feuilleTemps.addRow("Date:", enterDate)
         feuilleTemps.addRow("Heure de début:", entrerHeureDebut)
         feuilleTemps.addRow("Heure de fin:", entrerHeureFin)
         feuilleTemps.addRow("Projet:", enterProjet)
+        feuilleTemps.addRow("Tache:", enterTache)
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(fenetre.reject)
@@ -162,9 +167,7 @@ class WindowFeuilledeTemps(QMainWindow):
             self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))
             self.afficherSemaine()
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = WindowFeuilledeTemps()
-    #window = WindowFeuilledeTemps(vueRole=True)
-    window.show()
-    sys.exit(app.exec())
+    def afficher_employe(self, employe):
+        self.label_nom.setText(employe)
+
+
