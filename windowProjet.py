@@ -7,7 +7,8 @@
     QPushButton,
     QFormLayout,
     QHBoxLayout,
-    QListWidget
+    QListWidget,
+    QAbstractItemView,
 )
 import sys
 from PyQt6.QtCore import Qt
@@ -40,6 +41,9 @@ class WindowProjet(QWidget):
             titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
             liste = QListWidget()
+            if role != Role.Employé:
+                liste.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+                liste.setDefaultDropAction(Qt.DropAction.MoveAction)
             liste.setFixedHeight(250)
             if nom == "En attente":                    # EXEMPLE
                 liste.addItem("<Tâche>\n<sous-tache>") # (À remplacer)

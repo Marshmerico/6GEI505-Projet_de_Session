@@ -21,8 +21,6 @@ class WindowPrincipal(QWidget):
 
         if role == Role.Employé:
             self.btn_employe.setVisible(False)
-        else:
-            self.btn_feuille_de_temps.setVisible(False)
 
         self.label_nom = QLabel("<Nom utilisateur>")
         self.label_role = QLabel(f"({role.name})")
@@ -38,14 +36,17 @@ class WindowPrincipal(QWidget):
 
         self.pages = QStackedWidget()
         self.page_accueil = WindowAccueil(role)
-        self.page_list_employe = WindowListEmployes()
-        self.page_feuille_de_temps = WindowFeuilledeTemps(vueRole=(role != Role.Employé))
+        self.page_list_employe = WindowListEmployes(role)
+        self.page_feuille_de_temps = WindowFeuilledeTemps()
+        self.page_employe = WindowFeuilledeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role)
+   
 
         self.pages.addWidget(self.page_accueil)
         self.pages.addWidget(self.page_list_employe)
         self.pages.addWidget(self.page_feuille_de_temps)
         self.pages.addWidget(self.page_projet)
+        self.pages.addWidget(self.page_employe)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -60,8 +61,8 @@ class WindowPrincipal(QWidget):
         self.setLayout(layout_principal)
 
     def ouvrir_feuille_temps_employe(self, employe):
-        self.page_feuille_de_temps.afficher_employe(employe)
-        self.pages.setCurrentWidget(self.page_feuille_de_temps)
+        self.page_employe.afficher_employe(employe)
+        self.pages.setCurrentWidget(self.page_employe)
 
     def ouvrir_projet(self, nom):
         self.page_projet.afficher_projet(nom)
@@ -72,3 +73,4 @@ class WindowPrincipal(QWidget):
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
+    

@@ -17,18 +17,25 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta
+from role import Role
 
 
 class WindowFeuilledeTemps(QMainWindow):
-    def __init__(self, vueRole=False):
+    def __init__(self, vueRole=False, role=None):
         super().__init__()
 
         if vueRole:
             self.setWindowTitle("Feuille de temps (Gestionnaire)")
         else:
             self.setWindowTitle("Feuille de temps (Employé)")
+            
+        if vueRole:
+            texte_titre = "Approbation de la feuille de temps"
+        else:
+            texte_titre = "Feuille de temps"
 
-        label_titre = QLabel("Feuille de temps", self)
+
+        label_titre = QLabel(texte_titre, self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
@@ -37,7 +44,7 @@ class WindowFeuilledeTemps(QMainWindow):
 
         disposition = QVBoxLayout(contenu)
         disposition.addWidget(label_titre)
-
+        
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
@@ -69,6 +76,7 @@ class WindowFeuilledeTemps(QMainWindow):
         self.tableau.setRowHeight(0, 150)
         self.tableau.setFixedHeight(180)
         self.tableau.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tableau.verticalHeader().setVisible(False)
 
         #fleche ( -1 recule et 1 avance)
         boutonPrecedent = QPushButton("<")
@@ -86,14 +94,15 @@ class WindowFeuilledeTemps(QMainWindow):
         rangeeDuBas = QHBoxLayout()
         rangeeDuBas.setContentsMargins(90, 0, 90, 0)
 
-        if vueRole:
-            rangeeDuBas.addWidget(QPushButton("Renitialiser le mot de passe"))
+        if role == Role.Admin:
+            rangeeDuBas.addWidget(QPushButton("Réinitialiser le mot de passe"))
         rangeeDuBas.addStretch()
         rangeeDuBas.addWidget(QPushButton("Supprimer"))
         rangeeDuBas.addWidget(QPushButton("Modifier"))
 
         if vueRole:
-            rangeeDuBas.addWidget(QPushButton("Approuver"))
+            if role in (Role.Gestionnaire, Role.Admin):
+                rangeeDuBas.addWidget(QPushButton("Approuver"))
         else:
             boutonAjouter = QPushButton("Ajouter")
             boutonAjouter.clicked.connect(self.ajouterHeure)

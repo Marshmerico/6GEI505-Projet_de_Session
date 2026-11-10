@@ -1,13 +1,14 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt, pyqtSignal
 from WindowCreationEmploye import WindowCreationEmploye
+from role import Role  # ← ajout
 
 
 class WindowListEmployes(QWidget):
 
     employeSelectionne = pyqtSignal(str)
 
-    def __init__(self):
+    def __init__(self, role): 
         super().__init__()
 
         label_titre = QLabel("Liste Employés", self)
@@ -30,6 +31,7 @@ class WindowListEmployes(QWidget):
 
         self.btn_new_employe = QPushButton("Nouveau employé")   
         self.btn_new_employe.clicked.connect(self.ouvrir_creation_employe)
+        self.btn_new_employe.setVisible(role == Role.Admin)  # ← ajout
 
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)
@@ -52,5 +54,4 @@ class WindowListEmployes(QWidget):
                 self.liste_employes.addItem(employe)
 
     def transmettre_employe_selectionne(self, item):
-        self.employeSelectionne.emit(item.text())   
-
+        self.employeSelectionne.emit(item.text())
