@@ -42,6 +42,7 @@ class WindowPrincipal(QWidget):
         self.pages.addWidget(self.page_accueil)
         self.pages.addWidget(self.page_list_employe)
         self.pages.addWidget(self.page_feuille_de_temps)
+        self.page_list_employe.liste_employes.itemClicked.connect(self.ouvrir_employe)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -53,6 +54,8 @@ class WindowPrincipal(QWidget):
 
         self.page_projet = WindowProjet(role)
         self.pages.addWidget(self.page_projet)
+        self.page_employe = WindowFeuilledeTemps(vueRole=True)
+        self.pages.addWidget(self.page_employe)
         self.page_accueil.liste_projets.itemClicked.connect(self.ouvrir_projet)
 
         self.setLayout(layout_principal)
@@ -62,6 +65,10 @@ class WindowPrincipal(QWidget):
         self.fenetre_connexion = WindowConnexion()
         self.fenetre_connexion.show()
         self.close()
+
     def ouvrir_projet(self, projet):
         self.page_projet.afficher_projet(projet.text())
         self.pages.setCurrentIndex(3)
+
+    def ouvrir_employe(self, employe):
+        self.pages.setCurrentIndex(4)
