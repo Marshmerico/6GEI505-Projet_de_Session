@@ -1,9 +1,11 @@
 from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
+from windowCreationProjet import windowCreationProjet
 
 class WindowAccueil(QWidget):
+    projet_selectionne = pyqtSignal(str)
     def __init__(self, role : Role):
         super().__init__()
 
@@ -37,6 +39,7 @@ class WindowAccueil(QWidget):
         self.liste_projets.addItems(self.liste_initial_projet)
 
         self.btn_new_projet = QPushButton("Nouveau projet")
+        self.btn_new_projet.clicked.connect(self.open_creation_projet)
 
         if role == Role.Employé:
             self.btn_new_projet.setVisible(False)
@@ -58,4 +61,8 @@ class WindowAccueil(QWidget):
                 self.liste_projets.addItem(projet)
 
     def open_window_projet(self, projet):
-        nom_projet = projet.text()
+        self.projet_selectionne.emit(projet.text())
+
+    def open_creation_projet(self):
+        self.fenetre_creation_projet = windowCreationProjet()
+        self.fenetre_creation_projet.show()
