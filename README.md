@@ -10,3 +10,8 @@ Projet de session pour le cours - 6GEI505 - Méthodes de gestion de projets info
    $env:LAG_DB_PASSWORD = 'LagApp2026!'
    py app.py
    ```
+
+
+SELECT u.id_utilisateur, u.prenom, u.nom, u.courriel, r.code_role, u.mot_de_passe_hash
+FROM UTILISATEUR u
+JOIN ROLE r ON r.id_role = u.id_role;
