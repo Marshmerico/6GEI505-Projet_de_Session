@@ -38,7 +38,7 @@ class WindowConnexion(QWidget):
         self.setLayout(layout_principal)
 
     def connexion(self):
-        role = Role.Admin #Pour test
+        role = Role.Gestionnaire #Pour test
         self.page_principal = WindowPrincipal(role)
         self.page_principal.show()
         self.close()
