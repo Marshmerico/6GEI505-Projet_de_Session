@@ -4,12 +4,10 @@ Projet de session pour le cours - 6GEI505 - Méthodes de gestion de projets info
 ## Installation de la base de données
 1. Exécuter `db_schema_init.sql` dans MySQL Workbench (connecté avec votre compte root).
 2. Installer le connecteur : `py -m pip install mysql-connector-python`
-3. Dans le terminal, avant de lancer l'app :
-   ```powershell
-   $env:LAG_DB_USER = 'lag_app'
-   $env:LAG_DB_PASSWORD = 'LagApp2026!'
-   py app.py
-   ```
+3. Lancer l'application : `py app.py`
+
+L'application se connecte avec le compte commun `lag_app` créé par le script.
+Les paramètres de connexion sont dans `database.py` (`DB_CONFIG`).
 
 
 SELECT u.id_utilisateur, u.prenom, u.nom, u.courriel, r.code_role, u.mot_de_passe_hash
