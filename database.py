@@ -4,7 +4,7 @@ import mysql.connector
 def ouvrir_connexion():
     return mysql.connector.connect(
         host=os.environ.get("DB_HOST", "localhost"),
-        user=os.environ.get("DB_USER", "root"),
+        user=os.environ.get("LAG_DB_USER", "root"),
         password=os.environ.get("LAG_DB_PASSWORD"),
         database=os.environ.get("DB_NAME", "uqac_gestion_projets_db")
          )
