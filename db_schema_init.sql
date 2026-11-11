@@ -28,3 +28,6 @@ INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_rol
     ('Renaud', 'Emeric', 'emeric.renaud@hotmail.com', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 3),
     ('Braw', 'Joe', 'joebraw@hotmail.com', '316cfd3172258e607cf2e654ed2f1846bbbd70c096bd590ae9f9c19db83b4b8c', 3)
     ;
+
+CREATE USER IF NOT EXISTS 'lag_app'@'localhost' IDENTIFIED BY 'LagApp2026!';
+GRANT ALL PRIVILEGES ON uqac_gestion_projets_db.* TO 'lag_app'@'localhost';
