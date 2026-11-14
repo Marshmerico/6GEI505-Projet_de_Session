@@ -25,9 +25,50 @@ INSERT IGNORE INTO ROLE (id_role, code_role, description) VALUES
     (3, 'EMPLOYE', 'Employé');
 
 INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_role) VALUES
+    ('Harvey', 'Zachary', 'zachary.harvey@hotmail.com', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 1),
+    ('Simard', 'Lucie', 'lucie.simard@hotmail.com', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 1),
+    ('Villeneuve', 'Louise', 'louise.villeneuve@hotmail.com', '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824', 2),
+    ('Tremblay', 'Pierre', 'pierre.tremblay@hotmail.com', '4813494d137e163b7ba3a3253c4186365c14868e59275069eb85b881335b389f', 2),
     ('Renaud', 'Emeric', 'emeric.renaud@hotmail.com', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 3),
     ('Braw', 'Joe', 'joebraw@hotmail.com', '316cfd3172258e607cf2e654ed2f1846bbbd70c096bd590ae9f9c19db83b4b8c', 3)
     ;
 
+
 CREATE USER IF NOT EXISTS 'lag_app'@'localhost' IDENTIFIED BY 'LagApp2026!';
 GRANT ALL PRIVILEGES ON uqac_gestion_projets_db.* TO 'lag_app'@'localhost';
+
+CREATE TABLE IF NOT EXISTS PROJET (
+    id_projet int AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(100) NOT NULL UNIQUE,
+    description_projet TEXT,
+    est_template BOOLEAN,
+    budget_heures DECIMAL(10, 2),
+    date_debut DATE,
+    date_fin DATE
+);
+
+CREATE TABLE IF NOT EXISTS PROJET_GESTIONNAIRE (
+    id_projet INT,
+    id_utilisateur INT,
+    PRIMARY KEY (id_projet, id_utilisateur),
+    FOREIGN KEY (id_projet) REFERENCES PROJET(id_projet) ON DELETE CASCADE,
+    FOREIGN KEY (id_utilisateur) REFERENCES UTILISATEUR(id_utilisateur) ON DELETE CASCADE
+);
+
+-- 1. Insertion des 3 projets
+INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures, date_debut, date_fin) VALUES 
+('Gestion Employés PyQt', 'Développement de l''interface de gestion des employés et des temps de travail avec PyQt6 et MySQL.', 0, 120.50, '2026-11-15', '2026-12-15'),
+('Système Surveillance Réseau', 'Application modulaire de capture vidéo et de notifications d''alerte par e-mail sans OpenCV.', 1, 85.00, '2026-11-20', '2026-12-30'),
+('Portail de Suivi de Projet', 'Plateforme collaborative de suivi des tâches et des livrables pour l''équipe de développement.', 0, 150.00, '2026-12-01', '2027-01-31');
+
+-- 2. Association des projets aux vrais gestionnaires (Louise Villeneuve et Pierre Tremblay) de manière sécurisée
+INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES 
+-- Projet 1 géré par Louise Villeneuve et Pierre Tremblay
+((SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), (SELECT id_utilisateur FROM UTILISATEUR WHERE prenom = 'Louise' AND nom = 'Villeneuve')),
+((SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), (SELECT id_utilisateur FROM UTILISATEUR WHERE prenom = 'Pierre' AND nom = 'Tremblay')),
+
+-- Projet 2 géré par Louise Villeneuve uniquement
+((SELECT id_projet FROM PROJET WHERE nom = 'Système Surveillance Réseau'), (SELECT id_utilisateur FROM UTILISATEUR WHERE prenom = 'Louise' AND nom = 'Villeneuve')),
+
+-- Projet 3 géré par Pierre Tremblay uniquement
+((SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), (SELECT id_utilisateur FROM UTILISATEUR WHERE prenom = 'Pierre' AND nom = 'Tremblay'));

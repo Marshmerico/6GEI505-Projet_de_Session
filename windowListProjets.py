@@ -1,15 +1,16 @@
-from PyQt6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
+from PyQt6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
+from database import chercher_list_projets
 
-class WindowAccueil(QWidget):
-    projet_selectionne = pyqtSignal(str)
+class WindowListProjets(QWidget):
+    projet_selectionne = pyqtSignal(int)
     def __init__(self, role : Role):
         super().__init__()
 
-        label_titre = QLabel("Accueil", self)
+        label_titre = QLabel("Liste des projets", self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
@@ -26,17 +27,13 @@ class WindowAccueil(QWidget):
         recherche.addWidget(self.textbox_recherche)
         recherche.addStretch()
 
-        label_projets = QLabel("Liste des projets")
-        label_projets.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
         self.liste_projets = QListWidget()
         self.liste_projets.setFixedWidth(600)
         self.liste_projets.setFixedHeight(350)
         self.liste_projets.itemDoubleClicked.connect(self.open_window_projet)
 
-        #Projet pour test d'affichage
-        self.liste_initial_projet = ["Projet 1", "Projet 2", "Projet 3", "test 1", "test 2"]
-        self.liste_projets.addItems(self.liste_initial_projet)
+        self.liste_initial_projet = []
+        self.charger_projets()
 
         self.btn_new_projet = QPushButton("Nouveau projet")
         self.btn_new_projet.clicked.connect(self.open_creation_projet)
@@ -47,22 +44,35 @@ class WindowAccueil(QWidget):
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)
         layout_principal.addLayout(recherche)
-        layout_principal.addWidget(label_projets)
         layout_principal.addWidget(self.liste_projets, alignment=Qt.AlignmentFlag.AlignCenter)
         layout_principal.addWidget(self.btn_new_projet, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.setLayout(layout_principal)
 
     def filter_projets(self,text):
-        self.liste_projets.clear()
+        texte = text.lower()
+        filtres = [(id_projet, nom) for id_projet, nom in self.liste_initial_projet
+                if texte in nom.lower()]
+        self.afficher_projets(filtres)
 
-        for projet in self.liste_initial_projet:
-            if text.lower() in projet.lower():
-                self.liste_projets.addItem(projet)
-
-    def open_window_projet(self, projet):
-        self.projet_selectionne.emit(projet.text())
+    def open_window_projet(self, item):
+        id_projet = item.data(Qt.ItemDataRole.UserRole)
+        self.projet_selectionne.emit(id_projet)
 
     def open_creation_projet(self):
         self.fenetre_creation_projet = WindowCreationProjet()
+        self.fenetre_creation_projet.projet_cree.connect(self.charger_projets)
         self.fenetre_creation_projet.show()
+
+    def charger_projets(self):
+        """Va chercher les projets dans la BD et met à jour l'affichage."""
+        self.liste_initial_projet = chercher_list_projets()  
+        self.filter_projets(self.textbox_recherche.text())
+
+    def afficher_projets(self, projets):
+        self.liste_projets.clear()
+        #TODO : Si user est employé seulement sa liste assigné de projet
+        for id_projet, nom in projets:
+            item = QListWidgetItem(nom)
+            item.setData(Qt.ItemDataRole.UserRole, id_projet)   # on garde l'id dans l'item
+            self.liste_projets.addItem(item)

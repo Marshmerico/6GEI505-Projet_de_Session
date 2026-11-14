@@ -19,3 +19,98 @@ if __name__ == "__main__":
     curseur.execute("SELECT * FROM ROLE")
     print(curseur.fetchall())
     connexion.close()
+
+def chercher_list_employes():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role
+            FROM UTILISATEUR u
+            JOIN ROLE r ON u.id_role = r.id_role
+            WHERE u.est_actif = TRUE
+            ORDER BY u.nom, u.prenom
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_list_gestionnaires():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role
+            FROM UTILISATEUR u
+            JOIN ROLE r ON u.id_role = r.id_role
+            WHERE u.est_actif = TRUE
+              AND r.code_role = 'GESTIONNAIRE'
+            ORDER BY u.nom, u.prenom
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role)
+    finally:
+        curseur.close()
+        connexion.close()
+
+class ProjetExistantError(Exception):
+    pass
+
+def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debut, date_fin, liste_gestionnaires):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+
+    try:
+        est_template = 0 if modele == "Aucun" else 1
+
+        requete_projet = """
+            INSERT INTO PROJET (nom, description_projet, est_template, date_debut, date_fin)
+            VALUES (%s, %s, %s, %s, %s)
+        """
+        valeurs_projet = (nom, description_projet, est_template, date_debut, date_fin)
+        curseur.execute(requete_projet, valeurs_projet)
+
+        # Récupérer l'ID du projet qui vient d'être créé
+        id_nouveau_projet = curseur.lastrowid
+
+        # 2. Insertion des gestionnaires dans la table de liaison (PROJET_GESTIONNAIRE)
+        if liste_gestionnaires:
+            requete_gestionnaire = """
+                INSERT INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur)
+                VALUES (%s, %s)
+            """
+            
+            valeurs_liaison = []
+            for employe in liste_gestionnaires:
+                # On suppose que l'ID de l'utilisateur est à la première position (index 0) du tuple de l'employé
+                id_utilisateur = employe[0] 
+                valeurs_liaison.append((id_nouveau_projet, id_utilisateur))
+
+            curseur.executemany(requete_gestionnaire, valeurs_liaison)
+
+        # Valider toutes les modifications dans MySQL
+        connexion.commit()
+        return True
+
+    except Exception as e:
+        connexion.rollback() # Annule tout en cas d'erreur
+        print(f"Erreur lors de l'insertion du projet : {e}")
+        return False
+
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_list_projets():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_projet, nom
+            FROM PROJET
+            ORDER BY nom
+        """)
+        return curseur.fetchall()   # [(id_projet, nom), ...]
+    finally:
+        curseur.close()
+        connexion.close()

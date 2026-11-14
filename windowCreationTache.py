@@ -35,27 +35,34 @@ class WindowCreationTache(QWidget):
         formulaire = QFormLayout()
         self.NomEdit = QLineEdit()
         self.DescriptionEdit = QTextEdit()
-        self.TempsPrevuEdit = QDoubleSpinBox()
-        self.TempsPrevuEdit.setSuffix(" h")
-        self.TempsPrevuEdit.setMaximum(1000)
-        self.DateMaximaleEdit = QDateEdit()
-        self.DateMaximaleEdit.setCalendarPopup(True)       
-        self.DateMaximaleEdit.setDate(QDate.currentDate())
+        self.HeuresPrevuEdit = QDoubleSpinBox()
+        self.HeuresPrevuEdit.setSuffix(" h")
+        self.HeuresPrevuEdit.setMaximum(1000)
+        self.DateDeDebutEdit = QDateEdit()
+        self.DateDeDebutEdit.setCalendarPopup(True)  
+        self.DateDeDebutEdit.setMinimumDate(QDate.currentDate())     
+        self.DateDeDebutEdit.setDate(QDate.currentDate())
+        self.DateDeFinEdit = QDateEdit()
+        self.DateDeFinEdit.setCalendarPopup(True) 
+        self.DateDeFinEdit.setMinimumDate(QDate.currentDate())      
+        self.DateDeFinEdit.setDate(QDate.currentDate())
         self.PersonneAssocieeEdit = QComboBox()
         self.PersonneAssocieeEdit.addItems(["Employé1", "Employé2", "Employé3"])
         self.boutonAjouterPersonneAssociee = QPushButton("+")
         self.boutonAjouterPersonneAssociee.setFixedWidth(30)
+        
 
         lignePersonne = QHBoxLayout()
         lignePersonne.addWidget(self.PersonneAssocieeEdit)
         lignePersonne.addWidget(self.boutonAjouterPersonneAssociee)
 
         
-        formulaire.addRow("Nom:", self.NomEdit)
-        formulaire.addRow("Description:", self.DescriptionEdit)
-        formulaire.addRow("Temps prévu:", self.TempsPrevuEdit)
-        formulaire.addRow("Date maximale:", self.DateMaximaleEdit)
-        formulaire.addRow("Personne associée:", lignePersonne)
+        formulaire.addRow("Nom :", self.NomEdit)
+        formulaire.addRow("Description :", self.DescriptionEdit)
+        formulaire.addRow("Heures prévu :", self.HeuresPrevuEdit)
+        formulaire.addRow("Date de début :", self.DateDeDebutEdit)
+        formulaire.addRow("Date de fin :", self.DateDeFinEdit)
+        formulaire.addRow("Employé assigné :", lignePersonne)
 
         disposition.addLayout(formulaire)
         
@@ -74,8 +81,8 @@ class WindowCreationTache(QWidget):
     def creer(self):
         nom = self.NomEdit.text()
         description = self.DescriptionEdit.toPlainText()
-        temps_prevu = self.TempsPrevuEdit.value()
-        date_maximale = self.DateMaximaleEdit.date()
+        temps_prevu = self.HeuresPrevuEdit.value()
+        date_maximale = self.DateDeFinEdit.date()
         personne_associee = self.PersonneAssocieeEdit.currentText()
 
         if not nom or not description:

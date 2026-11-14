@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import (
-    QApplication,
+    QDateEdit,
     QLineEdit,
     QWidget,
     QVBoxLayout,
@@ -11,16 +11,19 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QTextEdit
 )
+from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
-from PyQt6.QtCore import Qt
-import sys
+from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError
+
+
 
 class WindowCreationProjet(QWidget):
+    projet_cree = pyqtSignal()
     def __init__(self):
         super().__init__()
 
         self.setWindowTitle("Création d'un projet")
-        self.setFixedSize(400, 380)
+        self.setFixedSize(400, 500)
 
         disposition = QVBoxLayout(self)
 
@@ -29,29 +32,49 @@ class WindowCreationProjet(QWidget):
         titre.setFixedHeight(50)
         disposition.addWidget(titre)
 
-        formulaire = QFormLayout()
+        self.formulaire = QFormLayout()
         self.NomEdit = QLineEdit()
         self.DescriptionEdit = QTextEdit()
         self.ModeleEdit = QComboBox()
         self.ModeleEdit.addItems(["Aucun","Modèle1", "Modèle2", "Modèle3"])
+
+        self.tous_les_gestionnaires = chercher_list_gestionnaires()
+
+        self.list_combobox_gestionnaire = []
+
         self.ChoixGestionnaire = QComboBox()
-        self.ChoixGestionnaire.addItems(["Gestionnaire1", "Gestionnaire2", "Gestionnaire3"])
-        self.boutonAjouterGestionnaire = QPushButton("+")
-        self.boutonAjouterGestionnaire.setFixedWidth(30)
+        self.remplir_combobox(self.ChoixGestionnaire)
+        self.ChoixGestionnaire.currentIndexChanged.connect(self.mettre_a_jour_tous_les_combobox)
+        self.list_combobox_gestionnaire.append(self.ChoixGestionnaire)
 
-        ligneGestionnaire = QHBoxLayout()
-        ligneGestionnaire.addWidget(self.ChoixGestionnaire)
-        ligneGestionnaire.addWidget(self.boutonAjouterGestionnaire)
+        self.boutonAjouterGestionnaire = QPushButton("+ Ajouter un gestionnaire")
+        self.boutonAjouterGestionnaire.clicked.connect(self.ajouter_champ_gestionnaire)
 
+        self.dateDeDebut = QDateEdit()
+        self.dateDeDebut.setCalendarPopup(True)
+        self.dateDeDebut.setMinimumDate(QDate.currentDate())
+        self.dateDeDebut.setDate(QDate.currentDate())
+        self.dateDeFin = QDateEdit()
+        self.dateDeFin.setCalendarPopup(True)
+        self.dateDeFin.setMinimumDate(QDate.currentDate())
+        self.dateDeFin.setDate(QDate.currentDate())
+
+        self.layoutGestionnaires = QVBoxLayout()
+        self.layoutGestionnaires.addWidget(self.ChoixGestionnaire)
         
-        formulaire.addRow("Nom:", self.NomEdit)
-        formulaire.addRow("Description:", self.DescriptionEdit)
-        formulaire.addRow("Modèle:", self.ModeleEdit)           
-        formulaire.addRow("Gestionnaire:", ligneGestionnaire)
-
-        disposition.addLayout(formulaire)
+        self.formulaire.addRow("Nom :", self.NomEdit)
+        self.formulaire.addRow("Description :", self.DescriptionEdit)
+        self.formulaire.addRow("Modèle :", self.ModeleEdit)           
+        self.formulaire.addRow("Date de début : ", self.dateDeDebut)
+        self.formulaire.addRow("Date de fin : ", self.dateDeFin)
+        self.formulaire.addRow("Gestionnaire :", self.layoutGestionnaires)
+        ligneBoutonAjout = QHBoxLayout()
+        ligneBoutonAjout.addStretch()
+        ligneBoutonAjout.addWidget(self.boutonAjouterGestionnaire)
+        self.formulaire.addRow("", ligneBoutonAjout)
         
-
+        disposition.addLayout(self.formulaire)
+        
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(self.close)
         self.boutonCreer = QPushButton("Créer")
@@ -63,23 +86,96 @@ class WindowCreationProjet(QWidget):
         boutons.addWidget(self.boutonCreer)
         disposition.addLayout(boutons)
 
+    def remplir_combobox(self, combo_box:QComboBox, exclusions=None):
+        if exclusions is None:
+            exclusions = []
+
+        combo_box.clear()
+        combo_box.addItem("Aucun", None)
+
+        for employe in self.tous_les_gestionnaires:
+            prenom, nom = employe[1], employe[2]
+            nom_complet = f"{prenom} {nom}"
+
+            if nom_complet not in exclusions:
+                combo_box.addItem(nom_complet, employe)
+
+    def ajouter_champ_gestionnaire(self):
+        nouveau_combo = QComboBox()
+
+        deja_selectionnes = [
+            combo.currentText() for combo in self.list_combobox_gestionnaire
+            if combo.currentText() != "Aucun"
+        ]
+
+        self.remplir_combobox(nouveau_combo, exclusions=deja_selectionnes)
+        nouveau_combo.currentIndexChanged.connect(self.mettre_a_jour_tous_les_combobox)
+
+        self.list_combobox_gestionnaire.append(nouveau_combo)
+
+        self.layoutGestionnaires.addWidget(nouveau_combo)
+        self.setFixedSize(self.width(), self.height() + 40)
+
+    def mettre_a_jour_tous_les_combobox(self):
+        selectionnes_actuels = [
+            combo.currentText() for combo in self.list_combobox_gestionnaire 
+            if combo.currentText() != "Aucun"
+        ]
+
+        for combo in self.list_combobox_gestionnaire:
+            texte_actuel = combo.currentText()
+            
+            autres_selectionnes = [s for s in selectionnes_actuels if s != texte_actuel]
+            
+            combo.blockSignals(True)
+            self.remplir_combobox(combo, exclusions=autres_selectionnes)
+            
+            index = combo.findText(texte_actuel)
+            if index != -1:
+                combo.setCurrentIndex(index)
+            else:
+                combo.setCurrentIndex(0) 
+            combo.blockSignals(False)
+
     def creer(self):
-        nom = self.NomEdit.text()
-        description = self.DescriptionEdit.toPlainText()
+        nom = self.NomEdit.text().strip()
+        description = self.DescriptionEdit.toPlainText().strip()
         modele = self.ModeleEdit.currentText()
-        gestionnaire = self.ChoixGestionnaire.currentText()
 
         if not nom or not description:
-            QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
+            QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs obligatoires.")
             return
 
+        date_debut = self.dateDeDebut.date()
+        date_fin = self.dateDeFin.date()
+        if date_fin < date_debut:
+            QMessageBox.warning(self, "Erreur", "La date de fin doit être après la date de début.")
+            return
 
-        QMessageBox.information(self, "Succès", f"Le projet '{nom}' a été créé avec succès.")
+        gestionnaires_choisis = []
+        for combo in self.list_combobox_gestionnaire:
+            employe = combo.currentData()
+            if employe is not None and employe not in gestionnaires_choisis:
+                gestionnaires_choisis.append(employe)
+
+        if not gestionnaires_choisis:
+            QMessageBox.warning(self, "Erreur", "Veuillez choisir au moins un gestionnaire.")
+            return
+
+        try:
+            inserer_projer_avec_gestionnaires(
+                nom, description, modele,
+                date_debut.toPyDate(), date_fin.toPyDate(),
+                gestionnaires_choisis
+            )
+        except ProjetExistantError:
+            QMessageBox.warning(self, "Erreur", f"Un projet nommé '{nom}' existe déjà.")
+            return
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur base de données", str(e))
+            return
+
+        QMessageBox.information(self, "Succès",
+            f"Le projet '{nom}' a été créé avec {len(gestionnaires_choisis)} gestionnaire(s).")
+        self.projet_cree.emit()
         self.close()
-        
-
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = WindowCreationProjet()
-    window.show()
-    sys.exit(app.exec())

@@ -10,6 +10,19 @@ L'application se connecte avec le compte commun `lag_app` créé par le script.
 Les paramètres de connexion sont dans `database.py` (`DB_CONFIG`).
 
 
+# Voir bd utilisateur
 SELECT u.id_utilisateur, u.prenom, u.nom, u.courriel, r.code_role, u.mot_de_passe_hash
 FROM UTILISATEUR u
 JOIN ROLE r ON r.id_role = u.id_role;
+
+# Voir bd projet
+SELECT
+    p.id_projet,
+    p.nom AS nom_projet,
+    p.description_projet,
+    p.budget_heures,
+    GROUP_CONCAT(CONCAT(u.prenom, ' ', u.nom) SEPARATOR ', ') AS gestionnaires
+FROM PROJET p
+LEFT JOIN PROJET_GESTIONNAIRE pg ON p.id_projet = pg.id_projet
+LEFT JOIN UTILISATEUR u ON pg.id_utilisateur = u.id_utilisateur
+GROUP BY p.id_projet, p.nom, p.description_projet, p.budget_heures;

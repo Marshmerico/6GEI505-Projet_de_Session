@@ -84,8 +84,8 @@ class WindowProjet(QWidget):
         layout.addLayout(info)
         layout.addLayout(boutons)
     
-    def afficher_projet(self, nom):
-        self.label_titre_projet.setText(f"Projet: {nom}")
+    def afficher_projet(self, id_projet):
+        pass
 
     def ouvrir_creation_tache(self):
        self.window_creation_tache = WindowCreationTache()

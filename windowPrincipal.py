@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QLabel, QMessageBox, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
 
 from role import Role
-from windowAccueil import WindowAccueil
+from windowListProjets import WindowListProjets
 from windowListEmployes import WindowListEmployes
 from WindowFeuilleDeTemps import WindowFeuilledeTemps
 from windowProjet import WindowProjet
@@ -13,7 +13,7 @@ class WindowPrincipal(QWidget):
         self.setWindowTitle("Gestionnaire de Projet")
         self.setFixedSize(900,600)
                 
-        self.btn_accueil = QPushButton("Accueil")
+        self.btn_accueil = QPushButton("Liste projets")
         self.btn_employe = QPushButton("Employé")
         self.btn_feuille_de_temps = QPushButton("Feuille de temps")
         self.btn_deconnexion = QPushButton("Deconnexion")
@@ -35,7 +35,7 @@ class WindowPrincipal(QWidget):
         self.layout_entete.addWidget(self.label_role)
 
         self.pages = QStackedWidget()
-        self.page_accueil = WindowAccueil(role)
+        self.page_accueil = WindowListProjets(role)
         self.page_list_employe = WindowListEmployes(role)
         self.page_feuille_de_temps = WindowFeuilledeTemps()
         self.page_employe = WindowFeuilledeTemps(vueRole=True, role=role)
