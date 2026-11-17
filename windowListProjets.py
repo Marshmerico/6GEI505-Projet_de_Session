@@ -10,7 +10,7 @@ class WindowListProjets(QWidget):
     def __init__(self, role : Role):
         super().__init__()
 
-        label_titre = QLabel("Liste des projets", self)
+        label_titre = QLabel("Projets", self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 

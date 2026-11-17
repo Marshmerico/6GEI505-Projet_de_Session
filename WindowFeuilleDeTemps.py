@@ -21,7 +21,7 @@ from datetime import date, timedelta
 from role import Role
 
 
-class WindowFeuilledeTemps(QMainWindow):
+class WindowFeuilleDeTemps(QMainWindow):
     def __init__(self, vueRole=False, role=None):
         super().__init__()
 
@@ -49,12 +49,12 @@ class WindowFeuilledeTemps(QMainWindow):
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
-            projetComboBox = QLabel("<Liste projet de l'employé>")
+            projetComboBox = QLabel("<Projets de l'employé>")
 
             self.label_nom = QLabel("<Nom>")
             
-            donnerEmploye.addRow("Nom:", self.label_nom)
-            donnerEmploye.addRow("liste des projets:", projetComboBox)
+            donnerEmploye.addRow("Nom :", self.label_nom)
+            donnerEmploye.addRow("Projets :", projetComboBox)
             disposition.addLayout(donnerEmploye)
 
         
@@ -133,7 +133,7 @@ class WindowFeuilledeTemps(QMainWindow):
     def ajouterHeure(self):
 
         fenetre = QDialog(self)
-        fenetre.setWindowTitle("Ajouter du temps")
+        fenetre.setWindowTitle("Ajouter des heures")
         feuilleTemps = QFormLayout(fenetre)
 
         #date
@@ -155,11 +155,11 @@ class WindowFeuilledeTemps(QMainWindow):
         enterTache = QComboBox()
         enterTache.addItems(["1", "2", "3", "4"]) 
 
-        feuilleTemps.addRow("Date:", enterDate)
-        feuilleTemps.addRow("Heure de début:", entrerHeureDebut)
-        feuilleTemps.addRow("Heure de fin:", entrerHeureFin)
-        feuilleTemps.addRow("Projet:", enterProjet)
-        feuilleTemps.addRow("Tache:", enterTache)
+        feuilleTemps.addRow("Date :", enterDate)
+        feuilleTemps.addRow("Heure de début :", entrerHeureDebut)
+        feuilleTemps.addRow("Heure de fin :", entrerHeureFin)
+        feuilleTemps.addRow("Projet :", enterProjet)
+        feuilleTemps.addRow("Tâche :", enterTache)
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(fenetre.reject)

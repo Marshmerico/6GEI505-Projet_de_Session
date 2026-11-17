@@ -70,10 +70,10 @@ class WindowComptesEnAttente(QWidget):
 
         if approuver_compte(id_utilisateur, id_role):
             nom_complet = f"{self.tableau.item(ligne, 0).text()} {self.tableau.item(ligne, 1).text()}"
-            QMessageBox.information(self, "Succès", f"Le compte de {nom_complet} a été approuvé avec le rôle : {id_role}.")
+            QMessageBox.information(self, "Succès", f"Le compte de {nom_complet} a été approuvé avec le rôle {self.choix_role.currentText()}.")
             self.charger_donnees()
         else:
-         QMessageBox.critical(self, "Erreur", "Problème lors de l'approbation")
+         QMessageBox.critical(self, "Erreur", "Impossible d'approuver le compte. Vérifiez la base de données et réessayez.")
 
     def showEvent(self, event):
         """Recharge la liste chaque fois que l'admin ouvre la page"""

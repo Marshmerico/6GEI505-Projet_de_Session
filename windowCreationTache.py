@@ -22,12 +22,12 @@ class WindowCreationTache(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Création d'une tache")
+        self.setWindowTitle("Création d'une tâche")
         self.setFixedSize(400, 420)
 
         disposition = QVBoxLayout(self)
 
-        titre = QLabel("Création d'une tache")
+        titre = QLabel("Création d'une tâche")
         titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titre.setFixedHeight(50)
         disposition.addWidget(titre)
@@ -59,7 +59,7 @@ class WindowCreationTache(QWidget):
         
         formulaire.addRow("Nom :", self.NomEdit)
         formulaire.addRow("Description :", self.DescriptionEdit)
-        formulaire.addRow("Heures prévu :", self.HeuresPrevuEdit)
+        formulaire.addRow("Heures prévues :", self.HeuresPrevuEdit)
         formulaire.addRow("Date de début :", self.DateDeDebutEdit)
         formulaire.addRow("Date de fin :", self.DateDeFinEdit)
         formulaire.addRow("Employé assigné :", lignePersonne)
@@ -90,7 +90,7 @@ class WindowCreationTache(QWidget):
             return
 
 
-        QMessageBox.information(self, "Succès", f"La tache '{nom}' a été créée avec succès.")
+        QMessageBox.information(self, "Succès", f"La tâche '{nom}' a été créée avec succès.")
         self.close()
         
 

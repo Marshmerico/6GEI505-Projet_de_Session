@@ -26,14 +26,14 @@ class WindowProjet(QWidget):
         if role == Role.Employé:
             self.bouton_nouvelle_tache.setVisible(False)
 
-        self.label_titre_projet = QLabel("Projet: <Titre du projet>")
+        self.label_titre_projet = QLabel("Projet : <Titre du projet>")
 
         header = QHBoxLayout()
         header.addWidget(self.bouton_nouvelle_tache)
         header.addStretch()
         header.addWidget(self.label_titre_projet)
         header.addStretch()
-        header.addWidget(QLabel("Gestionnaire: <Gestionnaire>"))
+        header.addWidget(QLabel("Gestionnaire : <Gestionnaire>"))
 
         kanban = QHBoxLayout()
         for nom in ["En attente", "Active", "Révision", "Terminée"]:
@@ -56,13 +56,13 @@ class WindowProjet(QWidget):
         info = QFormLayout()
         info.setContentsMargins(75, 10, 75 , 10)
         info.setHorizontalSpacing(25)
-        info.addRow("Nom:", QLabel("<nom de la tâche>"))
-        info.addRow("Description:", QLabel("<description>"))
-        info.addRow("Temps estimé:", QLabel("<temps estimé>"))
-        info.addRow("Temps réel:", QLabel("<temps réel>"))
-        info.addRow("Date limite:", QLabel("<date>"))
-        info.addRow("Personne assignée:", QLabel("<nom de la personne>"))
-        info.addRow("Status:", QLabel("<status>"))
+        info.addRow("Nom :", QLabel("<nom de la tâche>"))
+        info.addRow("Description :", QLabel("<description>"))
+        info.addRow("Heures prévues :", QLabel("<temps estimé>"))
+        info.addRow("Heures réelles :", QLabel("<temps réel>"))
+        info.addRow("Date de fin :", QLabel("<date>"))
+        info.addRow("Employé assigné :", QLabel("<nom de la personne>"))
+        info.addRow("Statut :", QLabel("<status>"))
 
 
         boutons = QHBoxLayout()

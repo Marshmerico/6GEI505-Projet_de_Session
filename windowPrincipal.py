@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import QLabel, QMessageBox, QPushButton, QVBoxLayout, QHBox
 from role import Role
 from windowListProjets import WindowListProjets
 from windowListEmployes import WindowListEmployes
-from WindowFeuilleDeTemps import WindowFeuilledeTemps
+from windowFeuilleDeTemps import WindowFeuilleDeTemps
 from windowProjet import WindowProjet
 from windowComptesEnAttente import WindowComptesEnAttente
 
@@ -11,13 +11,13 @@ class WindowPrincipal(QWidget):
     def __init__(self, role : Role, nom_utilisateur):
         super().__init__()
 
-        self.setWindowTitle("Gestionnaire de Projet")
+        self.setWindowTitle("LAG Inc. – Gestion de projets")
         self.setFixedSize(900,600)
                 
-        self.btn_accueil = QPushButton("Liste projets")
-        self.btn_employe = QPushButton("Employé")
-        self.btn_feuille_de_temps = QPushButton("Feuille de temps")
-        self.btn_deconnexion = QPushButton("Deconnexion")
+        self.btn_accueil = QPushButton("Projets")
+        self.btn_employe = QPushButton("Employés")
+        self.btn_feuille_de_temps = QPushButton("Ma feuille de temps")
+        self.btn_deconnexion = QPushButton("Déconnexion")
         self.btn_deconnexion.clicked.connect(self.deconnexion)
         self.btn_comptes = QPushButton("Comptes en attente")
         self.btn_comptes.setVisible(role == Role.Admin)
@@ -42,8 +42,8 @@ class WindowPrincipal(QWidget):
         self.pages = QStackedWidget()
         self.page_accueil = WindowListProjets(role)
         self.page_list_employe = WindowListEmployes(role)
-        self.page_feuille_de_temps = WindowFeuilledeTemps()
-        self.page_employe = WindowFeuilledeTemps(vueRole=True, role=role)
+        self.page_feuille_de_temps = WindowFeuilleDeTemps()
+        self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role)
         self.page_comptes = WindowComptesEnAttente()
    

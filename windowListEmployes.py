@@ -11,7 +11,7 @@ class WindowListEmployes(QWidget):
     def __init__(self, role): 
         super().__init__()
 
-        label_titre = QLabel("Liste Employés", self)
+        label_titre = QLabel("Employés", self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
@@ -24,7 +24,7 @@ class WindowListEmployes(QWidget):
         self.liste_employes.setFixedWidth(600)
         self.liste_employes.setFixedHeight(400)
         self.liste_employes.setColumnCount(3)
-        self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Role"])
+        self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Rôle"])
         header = self.liste_employes.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -34,38 +34,6 @@ class WindowListEmployes(QWidget):
         self.liste_employes.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.liste_employes.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.liste_employes.setMouseTracking(False)
-
-        self.liste_employes.setStyleSheet("""
-            /* Style de base des cellules */
-            QTableWidget::item {
-                color: black;
-                background-color: white;
-            }
-
-            /* Couleur de fond lorsqu'une ligne est sélectionnée (cliquée) - Gris clair subtil */
-            QTableWidget::item:selected {
-                background-color: #EAEAEA;
-                color: black;
-            }
-
-            /* Style des en-têtes du haut (font-weight mis à 'normal' au lieu de 'bold') */
-            QHeaderView::section {
-                background-color: #F1F3F5;
-                color: black;
-                font-weight: normal; 
-                border: 1px solid #DCDCDC;
-                padding: 4px;
-            }
-
-            QHeaderView::section:hover {
-                background-color: #E2E6EA;
-            }
-
-            QHeaderView::section:pressed, QHeaderView::section:selected {
-                background-color: #F1F3F5;
-                color: black;
-            }
-        """)
 
         self.tous_les_employes = []
         self.charger_donnees()

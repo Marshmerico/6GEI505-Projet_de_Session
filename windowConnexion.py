@@ -2,7 +2,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt
 from database import verifier_connexion
 
-from WindowCreationEmploye import WindowCreationEmploye
+from windowCreationCompte import WindowCreationCompte
 from windowPrincipal import WindowPrincipal
 from role import Role
 
@@ -10,7 +10,7 @@ class WindowConnexion(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Gestionnaire de Projet")
+        self.setWindowTitle("LAG Inc. – Gestion de projets")
         self.setFixedSize(400,200)
 
         label_titre = QLabel("Connexion", self)
@@ -44,7 +44,7 @@ class WindowConnexion(QWidget):
         self.setLayout(layout_principal)
 
     def ouvrir_creation_employe(self):
-        self.fenetre_creation_employe = WindowCreationEmploye()
+        self.fenetre_creation_employe = WindowCreationCompte()
         self.fenetre_creation_employe.show()
 
     def connexion(self):

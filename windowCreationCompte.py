@@ -19,16 +19,16 @@ import hashlib
 from database import ouvrir_connexion
 import mysql.connector
 
-class WindowCreationEmploye(QWidget):
+class WindowCreationCompte(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Création d'un compte")
+        self.setWindowTitle("Créer un compte")
         self.setFixedSize(400, 330)
 
         disposition = QVBoxLayout(self)
 
-        titre = QLabel("Création d'un compte")
+        titre = QLabel("Créer un compte")
         titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titre.setFixedHeight(50)
         disposition.addWidget(titre)
@@ -44,17 +44,17 @@ class WindowCreationEmploye(QWidget):
         self.motDePasseEdit2.setEchoMode(QLineEdit.EchoMode.Password)
  
 
-        formulaire.addRow("Nom:", self.nomEdit)
-        formulaire.addRow("Prénom:", self.prenomEdit)
-        formulaire.addRow("Courriel:", self.courrielEdit)
-        formulaire.addRow("Mot de passe:", self.motDePasseEdit)
-        formulaire.addRow("Confirmer le mot de passe:", self.motDePasseEdit2) 
+        formulaire.addRow("Nom :", self.nomEdit)
+        formulaire.addRow("Prénom :", self.prenomEdit)
+        formulaire.addRow("Courriel :", self.courrielEdit)
+        formulaire.addRow("Mot de passe :", self.motDePasseEdit)
+        formulaire.addRow("Confirmation :", self.motDePasseEdit2) 
 
         disposition.addLayout(formulaire)
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(self.close)
-        self.boutonCreer = QPushButton("Créer")
+        self.boutonCreer = QPushButton("Créer le compte")
         self.boutonCreer.clicked.connect(self.creer)
 
 
@@ -90,16 +90,16 @@ class WindowCreationEmploye(QWidget):
             return
         except mysql.connector.Error as erreur:
             print (erreur)
-            QMessageBox.critical(self, "Erreur", " Impossible de créer l'employé. Vérifiez la base de données et réessayez.")
+            QMessageBox.critical(self, "Erreur", "Impossible de créer le compte. Vérifiez la base de données et réessayez.")
            
             return
         connexion.close()
 
-        QMessageBox.information(self, "Succès", "Le compte a été créé avec succès. Il sera activé après la validation par un administrateur.")
+        QMessageBox.information(self, "Succès", "Votre compte a été créé. Il sera activé après validation par un administrateur.")
         self.close()
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = WindowCreationEmploye()
+    window = WindowCreationCompte()
     window.show()
     sys.exit(app.exec())
