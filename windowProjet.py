@@ -14,6 +14,7 @@ import sys
 from PyQt6.QtCore import Qt
 from windowCreationTache import WindowCreationTache
 from role import Role
+from database import chercher_temps_tache
 
 
 class WindowProjet(QWidget):
@@ -58,8 +59,10 @@ class WindowProjet(QWidget):
         info.setHorizontalSpacing(25)
         info.addRow("Nom :", QLabel("<nom de la tâche>"))
         info.addRow("Description :", QLabel("<description>"))
-        info.addRow("Heures prévues :", QLabel("<temps estimé>"))
-        info.addRow("Heures réelles :", QLabel("<temps réel>"))
+        self.label_heures_prevues = QLabel("-")
+        self.label_heures_reelles = QLabel("-")
+        info.addRow("Heures prévues :", self.label_heures_prevues)
+        info.addRow("Heures réelles :", self.label_heures_reelles)
         info.addRow("Date de fin :", QLabel("<date>"))
         info.addRow("Employé assigné :", QLabel("<nom de la personne>"))
         info.addRow("Statut :", QLabel("<status>"))
@@ -86,6 +89,14 @@ class WindowProjet(QWidget):
     
     def afficher_projet(self, id_projet):
         pass
+
+    def afficher_temps_tache(self, id_tache):
+        donnees = chercher_temps_tache(id_tache)
+        if donnees is None:
+            return
+        prevues, reelles = float(donnees[0]), float(donnees[1])
+        self.label_heures_prevues.setText(f"{prevues:.2f} h")
+        self.label_heures_reelles.setText(f"{reelles:.2f} h")
 
     def ouvrir_creation_tache(self):
        self.window_creation_tache = WindowCreationTache()

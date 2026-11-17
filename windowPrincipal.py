@@ -8,7 +8,7 @@ from windowProjet import WindowProjet
 from windowComptesEnAttente import WindowComptesEnAttente
 
 class WindowPrincipal(QWidget):
-    def __init__(self, role : Role, nom_utilisateur):
+    def __init__(self, role : Role, nom_utilisateur, id_utilisateur=None):
         super().__init__()
 
         self.setWindowTitle("LAG Inc. – Gestion de projets")
@@ -42,7 +42,7 @@ class WindowPrincipal(QWidget):
         self.pages = QStackedWidget()
         self.page_accueil = WindowListProjets(role)
         self.page_list_employe = WindowListEmployes(role)
-        self.page_feuille_de_temps = WindowFeuilleDeTemps()
+        self.page_feuille_de_temps = WindowFeuilleDeTemps(id_utilisateur=id_utilisateur)
         self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role)
         self.page_comptes = WindowComptesEnAttente()

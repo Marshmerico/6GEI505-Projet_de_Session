@@ -17,13 +17,15 @@ from PyQt6.QtWidgets import (
     QMessageBox,
 )
 from PyQt6.QtCore import Qt
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
 from role import Role
+from database import chercher_list_projets, chercher_taches_employe, ajouter_heures_tache
 
 
 class WindowFeuilleDeTemps(QMainWindow):
-    def __init__(self, vueRole=False, role=None):
+    def __init__(self, vueRole=False, role=None, id_utilisateur=None):
         super().__init__()
+        self.id_utilisateur = id_utilisateur
 
         if vueRole:
             self.setWindowTitle("Feuille de temps (Gestionnaire)")
@@ -150,10 +152,18 @@ class WindowFeuilleDeTemps(QMainWindow):
         entrerHeureFin.setDisplayFormat("HH:mm")
 
         enterProjet = QComboBox()
-        enterProjet.addItems(["A", "B", "C", "D"])
+        for id_projet, nom in chercher_list_projets():
+            enterProjet.addItem(nom, id_projet)
 
         enterTache = QComboBox()
-        enterTache.addItems(["1", "2", "3", "4"]) 
+
+        def remplir_taches():
+            enterTache.clear()
+            for id_tache, titre, _nom, _status in chercher_taches_employe(self.id_utilisateur, enterProjet.currentData()):
+                enterTache.addItem(titre, id_tache)
+
+        enterProjet.currentIndexChanged.connect(remplir_taches)
+        remplir_taches()
 
         feuilleTemps.addRow("Date :", enterDate)
         feuilleTemps.addRow("Heure de début :", entrerHeureDebut)
@@ -175,6 +185,12 @@ class WindowFeuilleDeTemps(QMainWindow):
             if fin <= debut:
                 QMessageBox.warning(self, "Erreur", "L'heure de fin doit être après l'heure de début.")
                 return
+            id_tache = enterTache.currentData()
+            if id_tache is None:
+                QMessageBox.warning(self, "Erreur", "L'heure de fin doit être après l'heure de début.")
+                return
+            heures = round((datetime.combine(jour,fin) - datetime.combine(jour,debut)).total_seconds() / 3600, 2)
+            ajouter_heures_tache(id_tache, heures)
             projet = enterProjet.currentText()
 
             self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))

@@ -242,3 +242,28 @@ def chercher_taches_employe(id_employe, id_projet):
     finally:
         curseur.close()
         connexion.close()
+
+
+
+def ajouter_heures_tache(id_tache, heures):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s", (heures, id_tache))
+        connexion.commit()
+    finally:
+        curseur.close()
+        connexion.close()
+
+
+
+def chercher_temps_tache(id_tache):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("SELECT heures_estimees, heures_totales FROM TACHE WHERE id_tache = %s", (id_tache,))
+        return curseur.fetchone()
+    finally:
+        curseur.close()
+        connexion.close()
+
