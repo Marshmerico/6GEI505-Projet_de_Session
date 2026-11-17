@@ -24,6 +24,7 @@ class WindowCreationTache(QWidget):
     def __init__(self, id_projet, id_utilisateur, role):
 
         super().__init__()
+
         self.id_projet = id_projet
         self.id_utilisateur = id_utilisateur
         self.role = role
@@ -153,6 +154,12 @@ class WindowCreationTache(QWidget):
             index = combo.findText(texte_actuel)
             combo.setCurrentIndex(index if index != -1 else 0)
             combo.blockSignals(False)
+            
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.boutonCreer.click()
+        else:
+            super().keyPressEvent(event)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -98,6 +98,12 @@ class WindowCreationCompte(QWidget):
         QMessageBox.information(self, "Succès", "Votre compte a été créé. Il sera activé après validation par un administrateur.")
         self.close()
 
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.boutonCreer.click()
+        else:
+            super().keyPressEvent(event)
+
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     window = WindowCreationCompte()

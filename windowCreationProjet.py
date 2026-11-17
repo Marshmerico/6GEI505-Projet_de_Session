@@ -179,3 +179,9 @@ class WindowCreationProjet(QWidget):
             f"Le projet '{nom}' a été créé avec {len(gestionnaires_choisis)} gestionnaire(s).")
         self.projet_cree.emit()
         self.close()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.boutonCreer.click()
+        else:
+            super().keyPressEvent(event)

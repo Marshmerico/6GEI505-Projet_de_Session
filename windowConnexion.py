@@ -73,7 +73,11 @@ class WindowConnexion(QWidget):
      self.page_principal.show()
      self.close()
         
-
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.btn_connexion.click()
+        else:
+            super().keyPressEvent(event)
         
 
 
