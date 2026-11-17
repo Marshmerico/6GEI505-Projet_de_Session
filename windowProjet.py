@@ -11,6 +11,7 @@
     QAbstractItemView,
     QListWidgetItem,
     QMessageBox,
+    QGroupBox,
 )
 import sys
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
@@ -62,13 +63,11 @@ class WindowProjet(QWidget):
         header.addStretch()
         header.addWidget(self.label_titre_projet)
         header.addStretch()
-        self.label_gestionnaire = QLabel("Gestionnaire : <Gestionnaire>")
-        header.addWidget(self.label_gestionnaire)
-
-
-        self.label_infos_projet = QLabel("")
-        self.label_infos_projet.setWordWrap(True)
-        self.label_infos_projet.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Espace de la largeur du bouton à droite pour garder le titre centré
+        politique = self.bouton_nouvelle_tache.sizePolicy()
+        politique.setRetainSizeWhenHidden(True)
+        self.bouton_nouvelle_tache.setSizePolicy(politique)
+        header.addSpacing(self.bouton_nouvelle_tache.sizeHint().width())
 
         self.colonnes = {}
         kanban = QHBoxLayout()
@@ -89,7 +88,7 @@ class WindowProjet(QWidget):
             kanban.addLayout(colonne)
 
         info = QFormLayout()
-        info.setContentsMargins(75, 10, 75 , 10)
+        info.setContentsMargins(10, 10, 10, 10)
         info.setHorizontalSpacing(25)
         self.info_nom = QLabel("-")
         self.info_description = QLabel("-")
@@ -107,6 +106,30 @@ class WindowProjet(QWidget):
         info.addRow("Employé(s) assigné(s) :", self.info_employes)
         info.addRow("Statut :", self.info_statut)
 
+        self.projet_gestionnaires = QLabel("-")
+        self.projet_gestionnaires.setWordWrap(True)
+        self.projet_dates = QLabel("-")
+        self.projet_budget = QLabel("-")
+        self.projet_description = QLabel("-")
+        self.projet_description.setWordWrap(True)
+
+        info_projet = QFormLayout()
+        info_projet.setContentsMargins(10, 10, 10, 10)
+        info_projet.setHorizontalSpacing(25)
+        info_projet.addRow("Gestionnaire(s) :", self.projet_gestionnaires)
+        info_projet.addRow("Dates :", self.projet_dates)
+        info_projet.addRow("Budget :", self.projet_budget)
+        info_projet.addRow("Description :", self.projet_description)
+
+        groupe_tache = QGroupBox("Tâche sélectionnée")
+        groupe_tache.setLayout(info)
+        groupe_projet = QGroupBox("Projet")
+        groupe_projet.setLayout(info_projet)
+
+        bas = QHBoxLayout()
+        bas.addWidget(groupe_tache, 1)
+        bas.addWidget(groupe_projet, 1)
+
 
         boutons = QHBoxLayout()
         boutons.addStretch()
@@ -123,9 +146,8 @@ class WindowProjet(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addLayout(header)
-        layout.addWidget(self.label_infos_projet)
         layout.addLayout(kanban)
-        layout.addLayout(info)
+        layout.addLayout(bas)
         layout.addLayout(boutons)
     
     def afficher_projet(self, id_projet):
@@ -134,15 +156,16 @@ class WindowProjet(QWidget):
       if projet is None:
           return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
-      self.label_gestionnaire.setText("Gestionnaire(s) : " + ", ".join(projet["gestionnaires"]))
-      morceaux = []
+      self.projet_gestionnaires.setText(", ".join(projet["gestionnaires"]) or "Aucun")
       if projet["date_debut"] and projet["date_fin"]:
-          morceaux.append(f"Du {projet['date_debut']} au {projet['date_fin']}")
+          self.projet_dates.setText(f"Du {projet['date_debut']} au {projet['date_fin']}")
+      else:
+          self.projet_dates.setText("-")
       if projet["budget_heures"] is not None:
-          morceaux.append(f"Budget : {projet['budget_heures']} h")
-      if projet["description"]:
-          morceaux.append(projet["description"])
-      self.label_infos_projet.setText("  ·  ".join(morceaux))
+          self.projet_budget.setText(f"{projet['budget_heures']} h")
+      else:
+          self.projet_budget.setText("-")
+      self.projet_description.setText(projet["description"] or "-")
       peut_modifier = self.role == Role.Admin or (
             self.role == Role.Gestionnaire and self.id_utilisateur in projet["ids_gestionnaires"]
       )
