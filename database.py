@@ -262,14 +262,16 @@ def chercher_projet(id_projet):
             return None
 
         curseur.execute("""
-            SELECT u.prenom, u.nom
+            SELECT u.id_utilisateur, u.prenom, u.nom
             FROM PROJET_GESTIONNAIRE pg
             JOIN UTILISATEUR u ON u.id_utilisateur = pg.id_utilisateur
             WHERE pg.id_projet = %s
         """, (id_projet,))
-        gestionnaires = [f"{prenom} {nom}" for prenom, nom in curseur.fetchall()]
+        lignes = curseur.fetchall()
+        gestionnaires = [f"{prenom} {nom}" for _, prenom, nom in lignes]
+        ids_gestionnaires = [id_u for id_u, _, _ in lignes]
 
-        return {"nom": projet[0], "gestionnaires": gestionnaires}
+        return {"nom": projet[0], "gestionnaires": gestionnaires, "ids_gestionnaires": ids_gestionnaires}
     finally:
         curseur.close()
         connexion.close()

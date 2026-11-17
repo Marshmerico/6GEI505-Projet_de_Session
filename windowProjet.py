@@ -74,9 +74,6 @@ class WindowProjet(QWidget):
             liste = ColonneKanban(code)
             liste.tache_deplacee.connect(self.changer_statut)
             self.colonnes[code] = liste
-            if role != Role.Employé:
-                liste.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
-                liste.setDefaultDropAction(Qt.DropAction.MoveAction)
             liste.setFixedHeight(250)
             colonne = QVBoxLayout()
             colonne.addWidget(titre)
@@ -122,7 +119,27 @@ class WindowProjet(QWidget):
           return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
       self.label_gestionnaire.setText("Gestionnaire(s) : " + ", ".join(projet["gestionnaires"]))
+      peut_modifier = self.role == Role.Admin or (
+            self.role == Role.Gestionnaire and self.id_utilisateur in projet["ids_gestionnaires"]
+      )
+      self.appliquer_droits(peut_modifier)
       self.charger_taches()
+
+    def appliquer_droits(self, peut_modifier):
+        self.bouton_nouvelle_tache.setVisible(peut_modifier)
+        self.bouton_modifier.setVisible(peut_modifier)
+        self.bouton_supprimer.setVisible(peut_modifier)
+
+        if peut_modifier:
+            mode = QAbstractItemView.DragDropMode.DragDrop
+        else:
+            mode = QAbstractItemView.DragDropMode.NoDragDrop
+        for liste in self.colonnes.values():
+            liste.setDragDropMode(mode)
+            liste.setDefaultDropAction(Qt.DropAction.MoveAction)
+
+        if not peut_modifier:
+            self.label_titre_projet.setText(self.label_titre_projet.text() + " (lecture seule)")
 
     def ouvrir_creation_tache(self):
         self.window_creation_tache = WindowCreationTache(self.id_projet, self.id_utilisateur, self.role)
