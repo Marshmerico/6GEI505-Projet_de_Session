@@ -104,3 +104,67 @@ INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES
 -- Le gestionnaire de test gère le projet 'Gestion Employés PyQt' (pour tester la création de tâches)
 INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES
 ((SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), (SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'gestionnaire'));
+
+-- =====================================================================
+-- Données de démonstration (employés, tâches et affectations)
+-- Mot de passe de tous les nouveaux comptes : lag2026
+-- Les tâches ont des id fixes (1001+) : réexécuter le script ne crée pas de doublons.
+-- =====================================================================
+
+-- 3. Employés actifs
+INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_role, est_actif) VALUES
+    ('Gagnon',   'Marie-Ève', 'marie.gagnon@lag.ca',    '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, TRUE),
+    ('Bouchard', 'Olivier',   'olivier.bouchard@lag.ca', '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, TRUE),
+    ('Côté',     'Sophie',    'sophie.cote@lag.ca',      '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, TRUE),
+    ('Lavoie',   'Mathieu',   'mathieu.lavoie@lag.ca',   '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, TRUE);
+
+-- 4. Comptes en attente d'approbation (pour tester la page « Comptes en attente »)
+INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_role, est_actif) VALUES
+    ('Fortin',   'Julien',    'julien.fortin@lag.ca',    '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, FALSE),
+    ('Gauthier', 'Noémie',    'noemie.gauthier@lag.ca',  '901350931a3348eb79b665e4bfdc56c2076098ea3ab951419ced193696a7cb13', 3, FALSE);
+
+-- 5. Tâches (un peu dans chaque colonne du Kanban)
+INSERT IGNORE INTO TACHE (id_tache, id_projet, titre, description, heures_prevues, date_debut, date_fin, statut_tache) VALUES
+-- Projet 'Gestion Employés PyQt' (en cours)
+(1001, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Maquettes des écrans', 'Maquettes de la connexion, de la liste des employés et de la feuille de temps.', 8.00, '2026-11-15', '2026-11-17', 'TERMINEE'),
+(1002, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Schéma de la base de données', 'Tables UTILISATEUR, PROJET, TACHE et AFFECTATION.', 6.00, '2026-11-15', '2026-11-18', 'TERMINEE'),
+(1003, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Page de connexion', 'Connexion par courriel et mot de passe haché, nom et rôle dans l''entête.', 10.00, '2026-11-17', '2026-11-21', 'ACTIVE'),
+(1004, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Liste des employés', 'Affichage et recherche des employés actifs.', 8.00, '2026-11-18', '2026-11-24', 'ACTIVE'),
+(1005, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Feuille de temps hebdomadaire', 'Saisie des heures par tâche et par jour, avec une note.', 16.00, '2026-11-20', '2026-12-02', 'EN_ATTENTE'),
+(1006, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Approbation des feuilles de temps', 'Le gestionnaire approuve la feuille, qui devient verrouillée.', 10.00, '2026-11-25', '2026-12-05', 'EN_ATTENTE'),
+(1007, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Tests unitaires', 'Tests des fonctions de database.py.', 12.00, '2026-12-01', '2026-12-10', 'EN_ATTENTE'),
+(1008, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 'Revue de la création de compte', 'Relecture du code et vérification des validations.', 3.00, '2026-11-16', '2026-11-19', 'REVISION'),
+-- Projet 'Système Surveillance Réseau' (démarre bientôt)
+(1009, (SELECT id_projet FROM PROJET WHERE nom = 'Système Surveillance Réseau'), 'Capture vidéo des caméras', 'Lecture des flux vidéo sans OpenCV.', 20.00, '2026-11-20', '2026-12-05', 'ACTIVE'),
+(1010, (SELECT id_projet FROM PROJET WHERE nom = 'Système Surveillance Réseau'), 'Détection de mouvement', 'Comparaison d''images successives pour détecter un mouvement.', 16.00, '2026-11-25', '2026-12-12', 'EN_ATTENTE'),
+(1011, (SELECT id_projet FROM PROJET WHERE nom = 'Système Surveillance Réseau'), 'Alertes par courriel', 'Envoi d''un courriel lors d''une détection.', 10.00, '2026-11-20', '2026-11-27', 'REVISION'),
+(1012, (SELECT id_projet FROM PROJET WHERE nom = 'Système Surveillance Réseau'), 'Journal des événements', 'Historique des alertes avec la date et l''heure.', 6.00, '2026-12-10', '2026-12-20', 'EN_ATTENTE'),
+-- Projet 'Portail de Suivi de Projet' (pas encore commencé)
+(1013, (SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), 'Analyse des besoins', 'Rencontres avec les équipes pour définir les fonctionnalités.', 12.00, '2026-12-01', '2026-12-08', 'EN_ATTENTE'),
+(1014, (SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), 'Tableau de bord des livrables', 'Vue d''ensemble des livrables et de leur échéance.', 24.00, '2026-12-08', '2027-01-10', 'EN_ATTENTE'),
+(1015, (SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), 'Gestion des droits d''accès', 'Règles d''accès selon le rôle (RBAC).', 14.00, '2026-12-15', '2027-01-15', 'EN_ATTENTE');
+
+-- 6. Affectations (employé -> tâche)
+INSERT IGNORE INTO AFFECTATION (id_utilisateur, id_tache) VALUES
+-- Compte de test 'employé' : tâches dans 2 projets (le 3e projet ne doit pas apparaître)
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'employé'), 1003),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'employé'), 1005),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'employé'), 1009),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'employé'), 1011),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'emeric.renaud@hotmail.com'), 1002),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'emeric.renaud@hotmail.com'), 1003),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'joebraw@hotmail.com'), 1001),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'joebraw@hotmail.com'), 1004),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'marie.gagnon@lag.ca'), 1001),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'marie.gagnon@lag.ca'), 1008),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'marie.gagnon@lag.ca'), 1013),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'olivier.bouchard@lag.ca'), 1004),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'olivier.bouchard@lag.ca'), 1005),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'olivier.bouchard@lag.ca'), 1007),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'olivier.bouchard@lag.ca'), 1010),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'sophie.cote@lag.ca'), 1009),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'sophie.cote@lag.ca'), 1010),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'sophie.cote@lag.ca'), 1012),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1006),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1014),
+((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1015);
