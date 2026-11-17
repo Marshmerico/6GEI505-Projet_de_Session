@@ -15,6 +15,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
 import sys
 import hashlib
+
 from database import ouvrir_connexion
 import mysql.connector
 
@@ -22,12 +23,12 @@ class WindowCreationEmploye(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Création d'un employé")
-        self.setFixedSize(400, 300)
+        self.setWindowTitle("Création d'un compte")
+        self.setFixedSize(400, 330)
 
         disposition = QVBoxLayout(self)
 
-        titre = QLabel("Création d'un employé")
+        titre = QLabel("Création d'un compte")
         titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titre.setFixedHeight(50)
         disposition.addWidget(titre)
@@ -37,22 +38,17 @@ class WindowCreationEmploye(QWidget):
         self.prenomEdit = QLineEdit()
         self.courrielEdit = QLineEdit()
 
-        self.role = QComboBox()
-        self.role.addItem("Employé", 3)
-        self.role.addItem("Gestionnaire", 2)
-        self.role.addItem("Administrateur", 1)
-
-
-
         self.motDePasseEdit = QLineEdit()
+        self.motDePasseEdit2 = QLineEdit()
         self.motDePasseEdit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.motDePasseEdit2.setEchoMode(QLineEdit.EchoMode.Password)
+ 
 
         formulaire.addRow("Nom:", self.nomEdit)
         formulaire.addRow("Prénom:", self.prenomEdit)
         formulaire.addRow("Courriel:", self.courrielEdit)
-        formulaire.addRow("Rôle:", self.role)
         formulaire.addRow("Mot de passe:", self.motDePasseEdit)
-
+        formulaire.addRow("Confirmer le mot de passe:", self.motDePasseEdit2) 
 
         disposition.addLayout(formulaire)
 
@@ -71,19 +67,23 @@ class WindowCreationEmploye(QWidget):
         nom = self.nomEdit.text()
         prenom = self.prenomEdit.text()
         courriel = self.courrielEdit.text()
-        role_id = self.role.currentData()
         mot_de_passe = self.motDePasseEdit.text()
+        conf_mot_de_passe = self.motDePasseEdit2.text()
 
         if not nom or not prenom or not courriel or not mot_de_passe:
             QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
             return
-        
+
+        if mot_de_passe != conf_mot_de_passe:
+            QMessageBox.warning(self, "Erreur", "Les mots de passe ne correspondent pas.")
+            return
+
         mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
         
         try:
             connexion = ouvrir_connexion() 
             curseur=connexion.cursor()
-            curseur.execute("INSERT INTO UTILISATEUR (nom, prenom, courriel, id_role, mot_de_passe_hash) VALUES (%s, %s, %s, %s, %s)", (nom, prenom, courriel, role_id, mdp_hash))
+            curseur.execute("INSERT INTO UTILISATEUR (nom, prenom, courriel, id_role, mot_de_passe_hash, est_actif) VALUES (%s, %s, %s, %s, %s, %s)", (nom, prenom, courriel, 3, mdp_hash, False))
             connexion.commit()
         except mysql.connector.IntegrityError:
             QMessageBox.warning(self, "Erreur", "Courriel déjà utilisé. Veuillez en choisir un autre.")
@@ -95,7 +95,7 @@ class WindowCreationEmploye(QWidget):
             return
         connexion.close()
 
-        QMessageBox.information(self, "Succès", "L'employé a été créé avec succès.")
+        QMessageBox.information(self, "Succès", "Le compte a été créé avec succès. Il sera activé après la validation par un administrateur.")
         self.close()
 
 if __name__ == "__main__":

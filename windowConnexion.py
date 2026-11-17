@@ -1,6 +1,7 @@
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout
 from PyQt6.QtCore import Qt
 
+from WindowCreationEmploye import WindowCreationEmploye
 from windowPrincipal import WindowPrincipal
 from role import Role
 
@@ -21,6 +22,9 @@ class WindowConnexion(QWidget):
         self.textbox_mdp = QLineEdit(self)
         self.textbox_mdp.setEchoMode(QLineEdit.EchoMode.Password)
 
+        self.btn_creer_compte = QPushButton("Créer un compte", self)
+        self.btn_creer_compte.clicked.connect(self.ouvrir_creation_employe)
+
         self.btn_connexion = QPushButton("Connexion", self)
         self.btn_connexion.clicked.connect(self.connexion)
 
@@ -34,8 +38,13 @@ class WindowConnexion(QWidget):
         layout_principal.addWidget(label_titre, 0)
         layout_principal.addLayout(self.layout_grid)
         layout_principal.addWidget(self.btn_connexion, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout_principal.addWidget(self.btn_creer_compte, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.setLayout(layout_principal)
+
+    def ouvrir_creation_employe(self):
+        self.fenetre_creation_employe = WindowCreationEmploye()
+        self.fenetre_creation_employe.show()
 
     def connexion(self):
         role = Role.Gestionnaire #Pour test

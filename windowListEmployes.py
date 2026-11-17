@@ -1,6 +1,5 @@
 from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit
 from PyQt6.QtCore import Qt, pyqtSignal
-from WindowCreationEmploye import WindowCreationEmploye
 from role import Role  
 from database import chercher_list_employes
 
@@ -73,17 +72,12 @@ class WindowListEmployes(QWidget):
 
         self.liste_employes.itemDoubleClicked.connect(self.transmettre_employe_selectionne)
 
-        self.btn_new_employe = QPushButton("Nouveau employé")   
-        self.btn_new_employe.clicked.connect(self.ouvrir_creation_employe)
-        self.btn_new_employe.setVisible(role == Role.Admin)  # ← ajout
-
         layout_principal = QVBoxLayout()
         layout_principal.addWidget(label_titre)
         layout_principal.addWidget(self.textbox_recherche, alignment=Qt.AlignmentFlag.AlignCenter)
         layout_principal.addWidget(self.liste_employes, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout_principal.addWidget(self.btn_new_employe, alignment=Qt.AlignmentFlag.AlignCenter)
-
         self.setLayout(layout_principal)
+       
 
     def charger_donnees(self):
         #Va chercher les données à la base de données
@@ -96,10 +90,6 @@ class WindowListEmployes(QWidget):
             self.liste_employes.setItem(ligne_idx, 0, QTableWidgetItem(prenom))
             self.liste_employes.setItem(ligne_idx, 1, QTableWidgetItem(nom))
             self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(role))
-    
-    def ouvrir_creation_employe(self):
-        self.fenetre_creation_employe = WindowCreationEmploye()
-        self.fenetre_creation_employe.show()
 
     def filter_employes(self, text):
         texte_cherche = text.lower()
