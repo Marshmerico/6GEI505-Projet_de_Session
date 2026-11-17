@@ -140,7 +140,35 @@ def verifier_connexion(courriel, mot_de_passe):
             }
         else:
             return None  # Connexion échouée
-
     finally:
         curseur.close()
         connexion.close()
+
+def chercher_comptes_en_attente():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_utilisateur, prenom, nom, courriel FROM UTILISATEUR WHERE est_actif = FALSE
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, courriel)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def approuver_compte(id_utilisateur, id_role):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            UPDATE UTILISATEUR SET id_role = %s, est_actif = TRUE WHERE id_utilisateur = %s
+        """, (id_role, id_utilisateur))
+        connexion.commit()
+        return True
+    except Exception as e:
+        connexion.rollback()
+        print(f"Erreur lors de l'approbation du compte : {e}")
+        return False
+    finally:
+            curseur.close()
+            connexion.close()

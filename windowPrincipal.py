@@ -5,6 +5,7 @@ from windowListProjets import WindowListProjets
 from windowListEmployes import WindowListEmployes
 from WindowFeuilleDeTemps import WindowFeuilledeTemps
 from windowProjet import WindowProjet
+from windowComptesEnAttente import WindowComptesEnAttente
 
 class WindowPrincipal(QWidget):
     def __init__(self, role : Role, nom_utilisateur):
@@ -18,6 +19,8 @@ class WindowPrincipal(QWidget):
         self.btn_feuille_de_temps = QPushButton("Feuille de temps")
         self.btn_deconnexion = QPushButton("Deconnexion")
         self.btn_deconnexion.clicked.connect(self.deconnexion)
+        self.btn_comptes = QPushButton("Comptes en attente")
+        self.btn_comptes.setVisible(role == Role.Admin)
 
         if role == Role.Employé:
             self.btn_employe.setVisible(False)
@@ -28,11 +31,13 @@ class WindowPrincipal(QWidget):
         self.layout_entete = QHBoxLayout()
         self.layout_entete.addWidget(self.btn_accueil)
         self.layout_entete.addWidget(self.btn_employe)
+        self.layout_entete.addWidget(self.btn_comptes)
         self.layout_entete.addWidget(self.btn_feuille_de_temps)
         self.layout_entete.addWidget(self.btn_deconnexion)
         self.layout_entete.addStretch()
         self.layout_entete.addWidget(self.label_nom)
         self.layout_entete.addWidget(self.label_role)
+     
 
         self.pages = QStackedWidget()
         self.page_accueil = WindowListProjets(role)
@@ -40,6 +45,7 @@ class WindowPrincipal(QWidget):
         self.page_feuille_de_temps = WindowFeuilledeTemps()
         self.page_employe = WindowFeuilledeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role)
+        self.page_comptes = WindowComptesEnAttente()
    
 
         self.pages.addWidget(self.page_accueil)
@@ -47,6 +53,7 @@ class WindowPrincipal(QWidget):
         self.pages.addWidget(self.page_feuille_de_temps)
         self.pages.addWidget(self.page_projet)
         self.pages.addWidget(self.page_employe)
+        self.pages.addWidget(self.page_comptes)
 
         layout_principal = QVBoxLayout(self)
         layout_principal.addLayout(self.layout_entete)
@@ -57,6 +64,7 @@ class WindowPrincipal(QWidget):
         self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
         self.page_list_employe.employeSelectionne.connect(self.ouvrir_feuille_temps_employe)
         self.page_accueil.projet_selectionne.connect(self.ouvrir_projet)
+        self.btn_comptes.clicked.connect(lambda : self.pages.setCurrentWidget(self.page_comptes))
 
         self.setLayout(layout_principal)
 

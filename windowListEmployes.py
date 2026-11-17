@@ -86,7 +86,7 @@ class WindowListEmployes(QWidget):
         
     def afficher_tableau(self, employes):
         self.liste_employes.setRowCount(len(employes))
-        for ligne_idx, (prenom, nom, id_utilisateur, role) in enumerate(employes):
+        for ligne_idx, (id_utilisateur, prenom, nom, role) in enumerate(employes):
             self.liste_employes.setItem(ligne_idx, 0, QTableWidgetItem(prenom))
             self.liste_employes.setItem(ligne_idx, 1, QTableWidgetItem(nom))
             self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(role))
