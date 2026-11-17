@@ -9,12 +9,20 @@
     QHBoxLayout,
     QListWidget,
     QAbstractItemView,
+    QListWidgetItem,
 )
 import sys
 from PyQt6.QtCore import Qt
 from windowCreationTache import WindowCreationTache
 from role import Role
-from database import chercher_projet
+from database import chercher_projet, chercher_taches_projet, chercher_taches_employe
+
+STATUTS = {
+    "EN_ATTENTE": "En attente",
+    "ACTIVE": "Active",
+    "REVISION": "Révision",
+    "TERMINEE": "Terminée",
+}
 
 
 class WindowProjet(QWidget):
@@ -41,18 +49,18 @@ class WindowProjet(QWidget):
         self.label_gestionnaire = QLabel("Gestionnaire : <Gestionnaire>")
         header.addWidget(self.label_gestionnaire)
 
+        self.colonnes = {}
         kanban = QHBoxLayout()
-        for nom in ["En attente", "Active", "Révision", "Terminée"]:
+        for code, nom in STATUTS.items():
             titre = QLabel(nom)
             titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
             liste = QListWidget()
+            self.colonnes[code] = liste
             if role != Role.Employé:
                 liste.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
                 liste.setDefaultDropAction(Qt.DropAction.MoveAction)
             liste.setFixedHeight(250)
-            if nom == "En attente":                    # EXEMPLE
-                liste.addItem("<Tâche>\n<sous-tache>") # (À remplacer)
             colonne = QVBoxLayout()
             colonne.addWidget(titre)
             colonne.addWidget(liste)
@@ -97,10 +105,26 @@ class WindowProjet(QWidget):
           return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
       self.label_gestionnaire.setText("Gestionnaire(s) : " + ", ".join(projet["gestionnaires"]))
+      self.charger_taches()
 
     def ouvrir_creation_tache(self):
-       self.window_creation_tache = WindowCreationTache()
-       self.window_creation_tache.show()
+        self.window_creation_tache = WindowCreationTache(self.id_projet, self.id_utilisateur, self.role)
+        self.window_creation_tache.tache_creee.connect(self.charger_taches)
+        self.window_creation_tache.show()
+
+    def charger_taches(self):
+        for liste in self.colonnes.values():
+            liste.clear()
+
+        if self.role == Role.Employé:
+            taches = chercher_taches_employe(self.id_utilisateur, self.id_projet)
+        else:
+            taches = chercher_taches_projet(self.id_projet)
+
+        for id_tache, titre, statut in taches:
+            item = QListWidgetItem(titre)
+            item.setData(Qt.ItemDataRole.UserRole, id_tache)
+            self.colonnes.get(statut, self.colonnes["EN_ATTENTE"]).addItem(item)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -178,51 +178,40 @@ def approuver_compte(id_utilisateur, id_role):
             connexion.close()
 
 
-def creer_tache_assignee(id_gestionnaire, id_projet, titre, id_employe):
+def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, heures_prevues, date_debut, date_fin, ids_employes):
     titre = titre.strip()
+    if not ids_employes:
+      raise ValueError("Veuillez choisir au moins un employé.")
     if not titre or len(titre) > 150:
-        raise ValueError("Le titre doit contenir moin de 150 caracteres.")
+        raise ValueError("Le nom de la tâche doit contenir entre 1 et 150 caractères.")
 
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
-
     try:
-        connexion.start_transaction()
+        # Un gestionnaire ne peut créer des tâches que dans SES projets (l'admin, partout)
+        if not est_admin:
+            curseur.execute("""
+                SELECT 1 FROM PROJET_GESTIONNAIRE
+                WHERE id_projet = %s AND id_utilisateur = %s
+            """, (id_projet, id_createur))
+            if curseur.fetchone() is None:
+                raise ValueError("Seul un gestionnaire de ce projet peut y créer des tâches.")
 
         curseur.execute("""
-            INSERT INTO TACHE (id_projet, titre)
-            SELECT pg.id_projet, %s
-            FROM PROJET_GESTIONNAIRE pg
-            JOIN UTILISATEUR u ON u.id_utilisateur = pg.id_utilisateur
-            JOIN ROLE r ON r.id_role = u.id_role
-            WHERE pg.id_projet = %s AND pg.id_utilisateur = %s
-              AND u.est_actif = TRUE AND r.code_role = 'GESTIONNAIRE'
-        """, (titre, id_projet, id_gestionnaire))
-
-        if curseur.rowcount !=1:
-            raise ValueError("Seul le gestionnaire assigner peut creer une tache")
-
+            INSERT INTO TACHE (id_projet, titre, description, heures_prevues, date_debut, date_fin)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (id_projet, titre, description, heures_prevues, date_debut, date_fin))
         id_tache = curseur.lastrowid
 
-        curseur.execute("""
-            INSERT INTO AFFECTATION (id_utilisateur, id_tache)
-            SELECT u.id_utilisateur, %s
-            FROM UTILISATEUR u
-            JOIN ROLE r ON r.id_role = u.id_role
-            WHERE u.id_utilisateur = %s
-              AND u.est_actif = TRUE AND r.code_role = 'EMPLOYE'
-        """, (id_tache, id_employe))
-
-        if curseur.rowcount != 1:
-            raise ValueError("Choisis un employé actif.")
-
+        curseur.executemany("""
+          INSERT INTO AFFECTATION (id_utilisateur, id_tache) VALUES (%s, %s)
+         """, [(id_employe, id_tache) for id_employe in ids_employes])
+        
         connexion.commit()
         return id_tache
-
     except Exception:
         connexion.rollback()
         raise
-
     finally:
         curseur.close()
         connexion.close()
@@ -234,10 +223,9 @@ def chercher_taches_employe(id_employe, id_projet):
 
     try:
         curseur.execute("""
-            SELECT t.id_tache, t.titre, p.nom, t.statut_tache
+            SELECT t.id_tache, t.titre, t.statut_tache
             FROM AFFECTATION a
             JOIN TACHE t ON t.id_tache = a.id_tache
-            JOIN PROJET p ON p.id_projet = t.id_projet
             WHERE a.id_utilisateur = %s AND t.id_projet = %s
             ORDER BY t.id_tache DESC
         """, (id_employe,id_projet))
@@ -246,7 +234,7 @@ def chercher_taches_employe(id_employe, id_projet):
     finally:
         curseur.close()
         connexion.close()
-        
+
 def chercher_projet(id_projet):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -265,6 +253,37 @@ def chercher_projet(id_projet):
         gestionnaires = [f"{prenom} {nom}" for prenom, nom in curseur.fetchall()]
 
         return {"nom": projet[0], "gestionnaires": gestionnaires}
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_employes_actifs():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT u.id_utilisateur, u.prenom, u.nom
+            FROM UTILISATEUR u
+            JOIN ROLE r ON r.id_role = u.id_role
+            WHERE u.est_actif = TRUE AND r.code_role = 'EMPLOYE'
+            ORDER BY u.nom, u.prenom
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_taches_projet(id_projet):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_tache, titre, statut_tache
+            FROM TACHE
+            WHERE id_projet = %s
+            ORDER BY id_tache
+        """, (id_projet,))
+        return curseur.fetchall()   # (id_tache, titre, statut_tache)
     finally:
         curseur.close()
         connexion.close()
