@@ -1,4 +1,5 @@
 import mysql.connector
+import hashlib
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -111,6 +112,35 @@ def chercher_list_projets():
             ORDER BY nom
         """)
         return curseur.fetchall()   # [(id_projet, nom), ...]
+    finally:
+        curseur.close()
+        connexion.close()
+
+def verifier_connexion(courriel, mot_de_passe):
+    mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT u.id_utilisateur, u.prenom, u.nom, r.code_role,u.est_actif
+            FROM UTILISATEUR u
+            JOIN ROLE r ON u.id_role = r.id_role
+            WHERE u.courriel = %s AND u.mot_de_passe_hash = %s 
+        """, (courriel, mdp_hash))
+
+        resultat = curseur.fetchone()
+        if resultat:
+            id_utilisateur, prenom, nom, code_role, est_actif = resultat
+            return {
+                "id_utilisateur": id_utilisateur,
+                "prenom": prenom,
+                "nom": nom,
+                "role": code_role,
+                "est_actif": est_actif
+            }
+        else:
+            return None  # Connexion échouée
+
     finally:
         curseur.close()
         connexion.close()

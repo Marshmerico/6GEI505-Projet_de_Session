@@ -1,5 +1,6 @@
-from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout
+from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout, QMessageBox
 from PyQt6.QtCore import Qt
+from database import verifier_connexion
 
 from WindowCreationEmploye import WindowCreationEmploye
 from windowPrincipal import WindowPrincipal
@@ -16,8 +17,8 @@ class WindowConnexion(QWidget):
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
-        self.label_nom = QLabel("Nom d'utilisateur : ", self)
-        self.textbox_nom = QLineEdit(self)
+        self.label_courriel = QLabel("Courriel : ", self)
+        self.textbox_courriel = QLineEdit(self)
         self.label_mdp = QLabel("Mot de passe : ", self)
         self.textbox_mdp = QLineEdit(self)
         self.textbox_mdp.setEchoMode(QLineEdit.EchoMode.Password)
@@ -29,8 +30,8 @@ class WindowConnexion(QWidget):
         self.btn_connexion.clicked.connect(self.connexion)
 
         self.layout_grid = QGridLayout()
-        self.layout_grid.addWidget(self.label_nom,0,0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
-        self.layout_grid.addWidget(self.textbox_nom,  0, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.layout_grid.addWidget(self.label_courriel,0,0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        self.layout_grid.addWidget(self.textbox_courriel,  0, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
         self.layout_grid.addWidget(self.label_mdp, 1, 0, alignment=Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
         self.layout_grid.addWidget(self.textbox_mdp, 1, 1, alignment=Qt.AlignmentFlag.AlignVCenter)
 
@@ -47,10 +48,30 @@ class WindowConnexion(QWidget):
         self.fenetre_creation_employe.show()
 
     def connexion(self):
-        role = Role.Gestionnaire #Pour test
-        self.page_principal = WindowPrincipal(role)
-        self.page_principal.show()
-        self.close()
+     courriel = self.textbox_courriel.text()   # le texte du champ self.textbox_courriel
+     mdp = self.textbox_mdp.text()        # le texte du champ self.textbox_mdp
+
+     if not courriel or not mdp:
+         QMessageBox.warning(self, "Erreur", "Veuillez entrer votre courriel et votre mot de passe.")
+         return
+
+     utilisateur = verifier_connexion(courriel, mdp)
+
+     if utilisateur is None:
+         QMessageBox.critical(self, "Erreur", "Courriel ou mot de passe incorrect.")
+         return
+
+     if not utilisateur["est_actif"]:
+         QMessageBox.warning(self, "Erreur", "Votre compte est en attente de validation par un administrateur.")
+         return
+
+     ROLES = {"ADMIN": Role.Admin, "GESTIONNAIRE": Role.Gestionnaire, "EMPLOYE": Role.Employé}
+     role = ROLES[utilisateur["role"]]
+     nom_complet = f'{utilisateur["prenom"]} {utilisateur["nom"]}'
+
+     self.page_principal = WindowPrincipal(role, nom_complet)
+     self.page_principal.show()
+     self.close()
         
 
         

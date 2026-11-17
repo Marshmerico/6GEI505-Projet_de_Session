@@ -7,7 +7,7 @@ from WindowFeuilleDeTemps import WindowFeuilledeTemps
 from windowProjet import WindowProjet
 
 class WindowPrincipal(QWidget):
-    def __init__(self, role : Role):
+    def __init__(self, role : Role, nom_utilisateur):
         super().__init__()
 
         self.setWindowTitle("Gestionnaire de Projet")
@@ -22,8 +22,8 @@ class WindowPrincipal(QWidget):
         if role == Role.Employé:
             self.btn_employe.setVisible(False)
 
-        self.label_nom = QLabel("<Nom utilisateur>")
-        self.label_role = QLabel(f"({role.name})")
+        self.label_nom = QLabel(nom_utilisateur)
+        self.label_role = QLabel(f"({role.value})")
 
         self.layout_entete = QHBoxLayout()
         self.layout_entete.addWidget(self.btn_accueil)
