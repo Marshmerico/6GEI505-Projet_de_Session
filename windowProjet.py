@@ -14,7 +14,7 @@
 )
 import sys
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
-from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache
+from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache, chercher_details_tache
 from windowCreationTache import WindowCreationTache
 from role import Role
 
@@ -65,14 +65,21 @@ class WindowProjet(QWidget):
         self.label_gestionnaire = QLabel("Gestionnaire : <Gestionnaire>")
         header.addWidget(self.label_gestionnaire)
 
+
+        self.label_infos_projet = QLabel("")
+        self.label_infos_projet.setWordWrap(True)
+        self.label_infos_projet.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
         self.colonnes = {}
         kanban = QHBoxLayout()
+
         for code, nom in STATUTS.items():
             titre = QLabel(nom)
             titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
             liste = ColonneKanban(code)
             liste.tache_deplacee.connect(self.changer_statut)
+            liste.itemClicked.connect(self.afficher_tache)
             self.colonnes[code] = liste
             liste.setFixedHeight(250)
             colonne = QVBoxLayout()
@@ -84,13 +91,21 @@ class WindowProjet(QWidget):
         info = QFormLayout()
         info.setContentsMargins(75, 10, 75 , 10)
         info.setHorizontalSpacing(25)
-        info.addRow("Nom :", QLabel("<nom de la tâche>"))
-        info.addRow("Description :", QLabel("<description>"))
-        info.addRow("Heures prévues :", QLabel("<temps estimé>"))
-        info.addRow("Heures réelles :", QLabel("<temps réel>"))
-        info.addRow("Date de fin :", QLabel("<date>"))
-        info.addRow("Employé assigné :", QLabel("<nom de la personne>"))
-        info.addRow("Statut :", QLabel("<status>"))
+        self.info_nom = QLabel("-")
+        self.info_description = QLabel("-")
+        self.info_description.setWordWrap(True)
+        self.info_prevues = QLabel("-")
+        self.info_reelles = QLabel("-")
+        self.info_date_fin = QLabel("-")
+        self.info_employes = QLabel("-")
+        self.info_statut = QLabel("-")
+        info.addRow("Nom :", self.info_nom)
+        info.addRow("Description :", self.info_description)
+        info.addRow("Heures prévues :", self.info_prevues)
+        info.addRow("Heures réelles :", self.info_reelles)
+        info.addRow("Date de fin :", self.info_date_fin)
+        info.addRow("Employé(s) assigné(s) :", self.info_employes)
+        info.addRow("Statut :", self.info_statut)
 
 
         boutons = QHBoxLayout()
@@ -108,6 +123,7 @@ class WindowProjet(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addLayout(header)
+        layout.addWidget(self.label_infos_projet)
         layout.addLayout(kanban)
         layout.addLayout(info)
         layout.addLayout(boutons)
@@ -119,6 +135,14 @@ class WindowProjet(QWidget):
           return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
       self.label_gestionnaire.setText("Gestionnaire(s) : " + ", ".join(projet["gestionnaires"]))
+      morceaux = []
+      if projet["date_debut"] and projet["date_fin"]:
+          morceaux.append(f"Du {projet['date_debut']} au {projet['date_fin']}")
+      if projet["budget_heures"] is not None:
+          morceaux.append(f"Budget : {projet['budget_heures']} h")
+      if projet["description"]:
+          morceaux.append(projet["description"])
+      self.label_infos_projet.setText("  ·  ".join(morceaux))
       peut_modifier = self.role == Role.Admin or (
             self.role == Role.Gestionnaire and self.id_utilisateur in projet["ids_gestionnaires"]
       )
@@ -159,7 +183,29 @@ class WindowProjet(QWidget):
             item = QListWidgetItem(titre)
             item.setData(Qt.ItemDataRole.UserRole, id_tache)
             self.colonnes.get(statut, self.colonnes["EN_ATTENTE"]).addItem(item)
-            
+        self.afficher_tache(None)
+
+        
+    def afficher_tache(self, item):
+        if item is None:
+            details = None
+        else:
+            details = chercher_details_tache(item.data(Qt.ItemDataRole.UserRole))
+
+        if details is None:
+            for label in (self.info_nom, self.info_description, self.info_prevues,
+                          self.info_reelles, self.info_date_fin, self.info_employes, self.info_statut):
+                label.setText("-")
+            return
+
+        self.info_nom.setText(details["titre"])
+        self.info_description.setText(details["description"] or "-")
+        self.info_prevues.setText(f"{details['heures_prevues'] or 0} h")
+        self.info_reelles.setText(f"{details['heures_reelles'] or 0} h")
+        self.info_date_fin.setText(str(details["date_fin"] or "-"))
+        self.info_employes.setText(details["employes"] or "Aucun")
+        self.info_statut.setText(STATUTS.get(details["statut"], details["statut"]))
+
     def changer_statut(self, id_tache, statut):
         try:
             modifier_statut_tache(id_tache, statut)

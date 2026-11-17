@@ -256,7 +256,10 @@ def chercher_projet(id_projet):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("SELECT nom FROM PROJET WHERE id_projet = %s", (id_projet,))
+        curseur.execute("""
+            SELECT nom, description_projet, budget_heures, date_debut, date_fin
+            FROM PROJET WHERE id_projet = %s
+        """, (id_projet,))
         projet = curseur.fetchone()
         if projet is None:
             return None
@@ -271,7 +274,15 @@ def chercher_projet(id_projet):
         gestionnaires = [f"{prenom} {nom}" for _, prenom, nom in lignes]
         ids_gestionnaires = [id_u for id_u, _, _ in lignes]
 
-        return {"nom": projet[0], "gestionnaires": gestionnaires, "ids_gestionnaires": ids_gestionnaires}
+        return {
+            "nom": projet[0],
+            "description": projet[1],
+            "budget_heures": projet[2],
+            "date_debut": projet[3],
+            "date_fin": projet[4],
+            "gestionnaires": gestionnaires,
+            "ids_gestionnaires": ids_gestionnaires,
+        }
     finally:
         curseur.close()
         connexion.close()
@@ -321,6 +332,37 @@ def modifier_statut_tache(id_tache, statut):
     except Exception:
         connexion.rollback()
         raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_details_tache(id_tache):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT t.titre, t.description, t.heures_prevues, t.heures_totales,
+                   t.date_fin, t.statut_tache,
+                   GROUP_CONCAT(CONCAT(u.prenom, ' ', u.nom) SEPARATOR ', ')
+            FROM TACHE t
+            LEFT JOIN AFFECTATION a ON a.id_tache = t.id_tache
+            LEFT JOIN UTILISATEUR u ON u.id_utilisateur = a.id_utilisateur
+            WHERE t.id_tache = %s
+            GROUP BY t.id_tache
+        """, (id_tache,))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            return None
+        titre, description, prevues, reelles, date_fin, statut, employes = ligne
+        return {
+            "titre": titre,
+            "description": description,
+            "heures_prevues": prevues,
+            "heures_reelles": reelles,
+            "date_fin": date_fin,
+            "statut": statut,
+            "employes": employes,
+        }
     finally:
         curseur.close()
         connexion.close()
