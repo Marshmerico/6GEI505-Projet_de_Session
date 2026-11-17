@@ -287,3 +287,21 @@ def chercher_taches_projet(id_projet):
     finally:
         curseur.close()
         connexion.close()
+
+def modifier_statut_tache(id_tache, statut):
+    if statut not in ("EN_ATTENTE", "ACTIVE", "REVISION", "TERMINEE"):
+        raise ValueError(f"Statut invalide : {statut}")
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "UPDATE TACHE SET statut_tache = %s WHERE id_tache = %s",
+            (statut, id_tache),
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()

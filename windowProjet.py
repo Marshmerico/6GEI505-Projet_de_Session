@@ -10,12 +10,13 @@
     QListWidget,
     QAbstractItemView,
     QListWidgetItem,
+    QMessageBox,
 )
 import sys
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache
 from windowCreationTache import WindowCreationTache
 from role import Role
-from database import chercher_projet, chercher_taches_projet, chercher_taches_employe
 
 STATUTS = {
     "EN_ATTENTE": "En attente",
@@ -24,6 +25,21 @@ STATUTS = {
     "TERMINEE": "Terminée",
 }
 
+class ColonneKanban(QListWidget):
+    tache_deplacee = pyqtSignal(int, str)   # (id_tache, nouveau statut)
+
+    def __init__(self, statut):
+        super().__init__()
+        self.statut = statut
+
+    def dropEvent(self, event):
+        source = event.source()
+        ids = []
+        if isinstance(source, QListWidget) and source is not self:
+            ids = [item.data(Qt.ItemDataRole.UserRole) for item in source.selectedItems()]
+        super().dropEvent(event)
+        for id_tache in ids:
+            self.tache_deplacee.emit(id_tache, self.statut)
 
 class WindowProjet(QWidget):
     def __init__(self, role: Role, id_utilisateur):
@@ -55,7 +71,8 @@ class WindowProjet(QWidget):
             titre = QLabel(nom)
             titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            liste = QListWidget()
+            liste = ColonneKanban(code)
+            liste.tache_deplacee.connect(self.changer_statut)
             self.colonnes[code] = liste
             if role != Role.Employé:
                 liste.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
@@ -125,6 +142,13 @@ class WindowProjet(QWidget):
             item = QListWidgetItem(titre)
             item.setData(Qt.ItemDataRole.UserRole, id_tache)
             self.colonnes.get(statut, self.colonnes["EN_ATTENTE"]).addItem(item)
+            
+    def changer_statut(self, id_tache, statut):
+        try:
+            modifier_statut_tache(id_tache, statut)
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur", f"Le statut n'a pas pu être enregistré :\n{e}")
+            QTimer.singleShot(0, self.charger_taches)
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
