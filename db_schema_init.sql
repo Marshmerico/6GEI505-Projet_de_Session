@@ -13,6 +13,17 @@ INSERT IGNORE INTO ROLE (id_role, code_role, description) VALUES
     (2, 'GESTIONNAIRE', 'Gestionnaire de projet'),
     (3, 'EMPLOYE', 'Employé');
 
+CREATE TABLE IF NOT EXISTS UTILISATEUR (
+    id_utilisateur INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(50) NOT NULL,
+    prenom VARCHAR(50) NOT NULL,
+    courriel VARCHAR(100) NOT NULL UNIQUE,
+    mot_de_passe_hash VARCHAR(255) NOT NULL,
+    id_role INT NOT NULL,
+    est_actif BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (id_role) REFERENCES ROLE(id_role)
+);
+
 INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_role) VALUES
     ('Harvey', 'Zachary', 'zachary.harvey@hotmail.com', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 1),
     ('Simard', 'Lucie', 'lucie.simard@hotmail.com', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 1),
@@ -22,6 +33,12 @@ INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_rol
     ('Braw', 'Joe', 'joebraw@hotmail.com', '316cfd3172258e607cf2e654ed2f1846bbbd70c096bd590ae9f9c19db83b4b8c', 3)
     ;
 
+
+-- Comptes de test simples (courriel = mot de passe) - à retirer avant la remise finale
+INSERT IGNORE INTO UTILISATEUR (nom, prenom, courriel, mot_de_passe_hash, id_role) VALUES
+    ('Test', 'Admin', 'admin', '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918', 1),
+    ('Test', 'Gestionnaire', 'gestionnaire', 'f340e6820faa25216612579cca03588f1578f6eab6d7c509f246bf6180600ab1', 2),
+    ('Test', 'Employé', 'employé', '62fb5018430a080b6a82cb8c82782a8c4dfc4fe50d359c774b84d63bbd15db2b', 3);
 
 CREATE USER IF NOT EXISTS 'lag_app'@'localhost' IDENTIFIED BY 'LagApp2026!';
 GRANT ALL PRIVILEGES ON uqac_gestion_projets_db.* TO 'lag_app'@'localhost';
@@ -83,3 +100,7 @@ INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES
 
 -- Projet 3 géré par Pierre Tremblay uniquement
 ((SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), (SELECT id_utilisateur FROM UTILISATEUR WHERE prenom = 'Pierre' AND nom = 'Tremblay'));
+
+-- Le gestionnaire de test gère le projet 'Gestion Employés PyQt' (pour tester la création de tâches)
+INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES
+((SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), (SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'gestionnaire'));
