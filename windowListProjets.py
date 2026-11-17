@@ -3,11 +3,11 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
-from database import chercher_list_projets
+from database import chercher_list_projets, chercher_projets_employe
 
 class WindowListProjets(QWidget):
     projet_selectionne = pyqtSignal(int)
-    def __init__(self, role : Role):
+    def __init__(self, role : Role, id_utilisateur):
         super().__init__()
 
         label_titre = QLabel("Projets", self)
@@ -33,6 +33,8 @@ class WindowListProjets(QWidget):
         self.liste_projets.itemDoubleClicked.connect(self.open_window_projet)
 
         self.liste_initial_projet = []
+        self.role = role
+        self.id_utilisateur = id_utilisateur
         self.charger_projets()
 
         self.btn_new_projet = QPushButton("Nouveau projet")
@@ -66,7 +68,10 @@ class WindowListProjets(QWidget):
 
     def charger_projets(self):
         """Va chercher les projets dans la BD et met à jour l'affichage."""
-        self.liste_initial_projet = chercher_list_projets()  
+        if self.role == Role.Employé:
+            self.liste_initial_projet = chercher_projets_employe(self.id_utilisateur)
+        else:
+            self.liste_initial_projet = chercher_list_projets()  
         self.filter_projets(self.textbox_recherche.text())
 
     def afficher_projets(self, projets):

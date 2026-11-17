@@ -120,6 +120,23 @@ def chercher_list_projets():
         curseur.close()
         connexion.close()
 
+def chercher_projets_employe(id_employe):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT DISTINCT p.id_projet, p.nom
+            FROM PROJET p
+            JOIN TACHE t       ON t.id_projet = p.id_projet
+            JOIN AFFECTATION a ON a.id_tache  = t.id_tache
+            WHERE a.id_utilisateur = %s
+            ORDER BY p.nom
+        """, (id_employe,))
+        return curseur.fetchall()   # [(id_projet, nom), ...]
+    finally:
+        curseur.close()
+        connexion.close()
+
 def verifier_connexion(courriel, mot_de_passe):
     mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
     connexion = ouvrir_connexion()
