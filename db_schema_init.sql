@@ -8,17 +8,6 @@ CREATE TABLE IF NOT EXISTS ROLE (
     description VARCHAR(255)
 );
 
-CREATE TABLE IF NOT EXISTS UTILISATEUR (
-    id_utilisateur INT AUTO_INCREMENT PRIMARY KEY,
-    nom VARCHAR(50) NOT NULL,
-    prenom VARCHAR(50) NOT NULL,
-    courriel VARCHAR(100) NOT NULL UNIQUE,
-    mot_de_passe_hash VARCHAR(255) NOT NULL,
-    id_role INT NOT NULL,
-    est_actif BOOLEAN DEFAULT TRUE,
-    FOREIGN KEY (id_role) REFERENCES ROLE(id_role)
-);
-
 INSERT IGNORE INTO ROLE (id_role, code_role, description) VALUES
     (1, 'ADMIN', 'Administrateur'),
     (2, 'GESTIONNAIRE', 'Gestionnaire de projet'),
@@ -59,8 +48,11 @@ CREATE TABLE IF NOT EXISTS TACHE (
     id_tache INT AUTO_INCREMENT PRIMARY KEY,
     id_projet INT NOT NULL,
     id_tache_parente INT NULL,
-    titre VARCHAR(150) NOT NULL,
-    statut_tache VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    titre VARCHAR(150) NOT NULL, description TEXT,
+    heures_prevues DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    date_debut DATE,
+    date_fin DATE,
+    statut_tache VARCHAR(20) NOT NULL DEFAULT 'EN_ATTENTE',
     heures_totales DECIMAL(10, 2) NOT NULL DEFAULT 0,
     FOREIGN KEY (id_projet) REFERENCES PROJET(id_projet),
     FOREIGN KEY (id_tache_parente) REFERENCES TACHE(id_tache)

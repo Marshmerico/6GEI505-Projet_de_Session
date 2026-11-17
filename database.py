@@ -93,10 +93,14 @@ def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debu
         connexion.commit()
         return True
 
-    except Exception as e:
-        connexion.rollback() # Annule tout en cas d'erreur
-        print(f"Erreur lors de l'insertion du projet : {e}")
-        return False
+    except mysql.connector.IntegrityError as e:
+        connexion.rollback()
+        if e.errno == 1062:          # doublon sur une colonne UNIQUE
+            raise ProjetExistantError(nom)
+        raise
+    except Exception:
+        connexion.rollback()
+        raise
 
     finally:
         curseur.close()
@@ -239,6 +243,28 @@ def chercher_taches_employe(id_employe, id_projet):
         """, (id_employe,id_projet))
         return curseur.fetchall()
 
+    finally:
+        curseur.close()
+        connexion.close()
+        
+def chercher_projet(id_projet):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("SELECT nom FROM PROJET WHERE id_projet = %s", (id_projet,))
+        projet = curseur.fetchone()
+        if projet is None:
+            return None
+
+        curseur.execute("""
+            SELECT u.prenom, u.nom
+            FROM PROJET_GESTIONNAIRE pg
+            JOIN UTILISATEUR u ON u.id_utilisateur = pg.id_utilisateur
+            WHERE pg.id_projet = %s
+        """, (id_projet,))
+        gestionnaires = [f"{prenom} {nom}" for prenom, nom in curseur.fetchall()]
+
+        return {"nom": projet[0], "gestionnaires": gestionnaires}
     finally:
         curseur.close()
         connexion.close()

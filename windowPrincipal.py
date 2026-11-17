@@ -8,8 +8,9 @@ from windowProjet import WindowProjet
 from windowComptesEnAttente import WindowComptesEnAttente
 
 class WindowPrincipal(QWidget):
-    def __init__(self, role : Role, nom_utilisateur):
+    def __init__(self, role : Role, nom_utilisateur, id_utilisateur):
         super().__init__()
+        self.id_utilisateur = id_utilisateur
 
         self.setWindowTitle("LAG Inc. – Gestion de projets")
         self.setFixedSize(900,600)
@@ -44,7 +45,7 @@ class WindowPrincipal(QWidget):
         self.page_list_employe = WindowListEmployes(role)
         self.page_feuille_de_temps = WindowFeuilleDeTemps()
         self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
-        self.page_projet = WindowProjet(role)
+        self.page_projet = WindowProjet(role, id_utilisateur)
         self.page_comptes = WindowComptesEnAttente()
    
 
@@ -72,8 +73,8 @@ class WindowPrincipal(QWidget):
         self.page_employe.afficher_employe(employe)
         self.pages.setCurrentWidget(self.page_employe)
 
-    def ouvrir_projet(self, nom):
-        self.page_projet.afficher_projet(nom)
+    def ouvrir_projet(self, id_projet):
+        self.page_projet.afficher_projet(id_projet)
         self.pages.setCurrentIndex(3)
 
     def deconnexion(self):

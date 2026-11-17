@@ -69,7 +69,7 @@ class WindowConnexion(QWidget):
      role = ROLES[utilisateur["role"]]
      nom_complet = f'{utilisateur["prenom"]} {utilisateur["nom"]}'
 
-     self.page_principal = WindowPrincipal(role, nom_complet)
+     self.page_principal = WindowPrincipal(role, nom_complet, utilisateur["id_utilisateur"])
      self.page_principal.show()
      self.close()
         

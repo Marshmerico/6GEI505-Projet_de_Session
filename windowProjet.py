@@ -14,11 +14,16 @@ import sys
 from PyQt6.QtCore import Qt
 from windowCreationTache import WindowCreationTache
 from role import Role
+from database import chercher_projet
 
 
 class WindowProjet(QWidget):
-    def __init__(self, role: Role):
+    def __init__(self, role: Role, id_utilisateur):
         super().__init__()
+
+        self.role = role
+        self.id_utilisateur = id_utilisateur
+        self.id_projet = None   
 
         self.bouton_nouvelle_tache = QPushButton("Nouvelle tâche")
         self.bouton_nouvelle_tache.clicked.connect(self.ouvrir_creation_tache)
@@ -33,7 +38,8 @@ class WindowProjet(QWidget):
         header.addStretch()
         header.addWidget(self.label_titre_projet)
         header.addStretch()
-        header.addWidget(QLabel("Gestionnaire : <Gestionnaire>"))
+        self.label_gestionnaire = QLabel("Gestionnaire : <Gestionnaire>")
+        header.addWidget(self.label_gestionnaire)
 
         kanban = QHBoxLayout()
         for nom in ["En attente", "Active", "Révision", "Terminée"]:
@@ -85,7 +91,12 @@ class WindowProjet(QWidget):
         layout.addLayout(boutons)
     
     def afficher_projet(self, id_projet):
-        pass
+      self.id_projet = id_projet
+      projet = chercher_projet(id_projet)
+      if projet is None:
+          return
+      self.label_titre_projet.setText(f"Projet : {projet['nom']}")
+      self.label_gestionnaire.setText("Gestionnaire(s) : " + ", ".join(projet["gestionnaires"]))
 
     def ouvrir_creation_tache(self):
        self.window_creation_tache = WindowCreationTache()
@@ -93,6 +104,6 @@ class WindowProjet(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = WindowProjet(Role.Admin)
+    window = WindowProjet(Role.Admin, 1)
     window.show()
     sys.exit(app.exec())
