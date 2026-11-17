@@ -55,6 +55,25 @@ CREATE TABLE IF NOT EXISTS PROJET_GESTIONNAIRE (
     FOREIGN KEY (id_utilisateur) REFERENCES UTILISATEUR(id_utilisateur) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS TACHE (
+    id_tache INT AUTO_INCREMENT PRIMARY KEY,
+    id_projet INT NOT NULL,
+    id_tache_parente INT NULL,
+    titre VARCHAR(150) NOT NULL,
+    statut_tache VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    heures_totales DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    FOREIGN KEY (id_projet) REFERENCES PROJET(id_projet),
+    FOREIGN KEY (id_tache_parente) REFERENCES TACHE(id_tache)
+);
+
+CREATE TABLE IF NOT EXISTS AFFECTATION (
+    id_affectation INT AUTO_INCREMENT PRIMARY KEY,
+    id_utilisateur INT NOT NULL,
+    id_tache INT NOT NULL,
+    UNIQUE (id_utilisateur, id_tache),
+    FOREIGN KEY (id_utilisateur) REFERENCES UTILISATEUR(id_utilisateur),
+    FOREIGN KEY (id_tache) REFERENCES TACHE(id_tache) ON DELETE CASCADE
+);
 -- 1. Insertion des 3 projets
 INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures, date_debut, date_fin) VALUES 
 ('Gestion Employés PyQt', 'Développement de l''interface de gestion des employés et des temps de travail avec PyQt6 et MySQL.', 0, 120.50, '2026-11-15', '2026-12-15'),
