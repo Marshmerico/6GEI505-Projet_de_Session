@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt
 import sys
 import hashlib
 
-from database import ouvrir_connexion
+from database import ouvrir_connexion, verifier_force_mdp
 import mysql.connector
 
 FORMAT_COURRIEL = r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"
@@ -82,6 +82,12 @@ class WindowCreationCompte(QWidget):
 
         if mot_de_passe != conf_mot_de_passe:
             QMessageBox.warning(self, "Erreur", "Les mots de passe ne correspondent pas.")
+            return
+
+        try:
+            verifier_force_mdp(mot_de_passe)
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
             return
 
         mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()

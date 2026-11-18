@@ -1,5 +1,6 @@
 import mysql.connector
 import hashlib
+import re
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -193,9 +194,18 @@ def verifier_connexion(courriel, mot_de_passe):
         curseur.close()
         connexion.close()
 
+def verifier_force_mdp(mdp):
+    if len(mdp) < 8:
+        raise ValueError("Votre mot de passe est trop court.")
+
+    if not re.search("[A-Za-z]", mdp):
+        raise ValueError("Votre mot de passe doit contenir au moins une lettre.")
+    
+    if not re.search("[0-9]", mdp):
+        raise ValueError("Votre mot de passe n'a pas de chiffre.")
+
 def reinitialiser_mot_de_passe(id_utilisateur, nouveau_mdp):
-    if len(nouveau_mdp) < 4:
-        raise ValueError("Le mot de passe doit contenir au moins 4 caractères.")
+    verifier_force_mdp(nouveau_mdp)
     mdp_hash = hashlib.sha256(nouveau_mdp.encode()).hexdigest()
 
     connexion = ouvrir_connexion()
