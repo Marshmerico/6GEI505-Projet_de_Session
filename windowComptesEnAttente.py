@@ -77,7 +77,7 @@ class WindowComptesEnAttente(QWidget):
 
     def showEvent(self, event):
         """Recharge la liste chaque fois que l'admin ouvre la page"""
-        return super().showEvent(event)
+        super().showEvent(event)
         self.charger_donnees()
 
 if __name__ == "__main__":

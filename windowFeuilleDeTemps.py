@@ -132,7 +132,12 @@ class WindowFeuilleDeTemps(QMainWindow):
             for debut, fin, projet in saisie:
                 ligne.append(f"{debut.strftime('%H:%M')} - {fin.strftime('%H:%M')} ({projet})")
             self.tableau.setItem(0, i, QTableWidgetItem("\n".join(ligne)))
+            
     def ajouterHeure(self):
+        if not chercher_projets_employe(self.id_utilisateur):
+            QMessageBox.information(self, "Aucune tâche",
+                "Aucune tâche ne vous est assignée : vous ne pouvez pas saisir d'heures.")
+            return
 
         fenetre = QDialog(self)
         fenetre.setWindowTitle("Ajouter des heures")
