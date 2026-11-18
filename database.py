@@ -384,3 +384,59 @@ def ajouter_heures_tache(id_tache, heures):
     finally:
         curseur.close()
         connexion.close()
+
+
+def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures):
+    """Enregistre une saisie d'heures et met à jour le total réel de la tâche (une seule transaction)."""
+    if heures <= 0:
+        raise ValueError("L'heure de fin doit être après l'heure de début.")
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        # La tâche doit être assignée à l'utilisateur et ne pas être terminée
+        curseur.execute("""
+            SELECT t.statut_tache FROM TACHE t
+            JOIN AFFECTATION a ON a.id_tache = t.id_tache
+            WHERE t.id_tache = %s AND a.id_utilisateur = %s
+        """, (id_tache, id_utilisateur))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Cette tâche ne vous est pas assignée.")
+        if ligne[0] == "TERMINEE":
+            raise ValueError("Impossible de saisir des heures sur une tâche terminée.")
+
+        curseur.execute("""
+            INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures))
+        curseur.execute(
+            "UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s",
+            (heures, id_tache),
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+
+def chercher_saisies_semaine(id_utilisateur, lundi, dimanche):
+    """Saisies de la semaine : (date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet)."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom
+            FROM SAISIE_TEMPS s
+            JOIN TACHE  t ON t.id_tache  = s.id_tache
+            JOIN PROJET p ON p.id_projet = t.id_projet
+            WHERE s.id_utilisateur = %s AND s.date_saisie BETWEEN %s AND %s
+            ORDER BY s.date_saisie, s.heure_debut
+        """, (id_utilisateur, lundi, dimanche))
+        return curseur.fetchall()
+    finally:
+        curseur.close()
+        connexion.close()

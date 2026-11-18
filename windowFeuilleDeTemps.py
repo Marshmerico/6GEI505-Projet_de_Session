@@ -19,7 +19,15 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_projets_employe, chercher_taches_employe, ajouter_heures_tache
+from database import chercher_projets_employe, chercher_taches_employe, ajouter_saisie_temps, chercher_saisies_semaine
+
+
+def formater_heure(valeur):
+    """MySQL renvoie les colonnes TIME en timedelta : on les affiche en HH:MM."""
+    if isinstance(valeur, timedelta):
+        minutes = int(valeur.total_seconds()) // 60
+        return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return valeur.strftime("%H:%M")
 
 
 class WindowFeuilleDeTemps(QMainWindow):
@@ -114,7 +122,6 @@ class WindowFeuilleDeTemps(QMainWindow):
         disposition.addLayout(rangeeDuBas)
         disposition.addStretch()
 
-        self.saisirParDate = {}
         self.afficherSemaine()
 
     def changerSemaine(self,sens):
@@ -125,13 +132,21 @@ class WindowFeuilleDeTemps(QMainWindow):
         end_of_week = self.start_of_week + timedelta(days=6)
         self.semaine.setText(f"Semaine du {self.start_of_week.strftime('%d/%m/%Y')} au {end_of_week.strftime('%d/%m/%Y')}")
 
+        # Saisies enregistrées en base pour cette semaine
+        saisies_par_jour = {}
+        if self.id_utilisateur is not None:
+            try:
+                saisies = chercher_saisies_semaine(self.id_utilisateur, self.start_of_week, end_of_week)
+            except Exception as e:
+                print(f"Impossible de charger les saisies : {e}")   # ex. table SAISIE_TEMPS absente
+                saisies = []
+            for jour, debut, fin, heures, titre, projet in saisies:
+                texte = f"{formater_heure(debut)} - {formater_heure(fin)}\n{titre} ({projet})"
+                saisies_par_jour.setdefault(jour, []).append(texte)
+
         for i in range(7):
             jour = self.start_of_week + timedelta(days=i)
-            saisie = self.saisirParDate.get(jour, [])
-            ligne = []
-            for debut, fin, projet in saisie:
-                ligne.append(f"{debut.strftime('%H:%M')} - {fin.strftime('%H:%M')} ({projet})")
-            self.tableau.setItem(0, i, QTableWidgetItem("\n".join(ligne)))
+            self.tableau.setItem(0, i, QTableWidgetItem("\n\n".join(saisies_par_jour.get(jour, []))))
             
     def ajouterHeure(self):
         if not chercher_projets_employe(self.id_utilisateur):
@@ -164,8 +179,9 @@ class WindowFeuilleDeTemps(QMainWindow):
 
         def remplir_taches():
             enterTache.clear()
-            for id_tache, titre, _statut in chercher_taches_employe(self.id_utilisateur, enterProjet.currentData()):
-                enterTache.addItem(titre, id_tache)
+            for id_tache, titre, statut in chercher_taches_employe(self.id_utilisateur, enterProjet.currentData()):
+                if statut != "TERMINEE":          # pas de saisie sur une tâche terminée
+                    enterTache.addItem(titre, id_tache)
 
         enterProjet.currentIndexChanged.connect(remplir_taches)
         remplir_taches()
@@ -195,10 +211,17 @@ class WindowFeuilleDeTemps(QMainWindow):
                 QMessageBox.warning(self, "Erreur", "Veuillez choisir une tâche.")
                 return
             heures = round((datetime.combine(jour,fin) - datetime.combine(jour,debut)).total_seconds() / 3600, 2)
-            ajouter_heures_tache(id_tache, heures)
-            projet = enterProjet.currentText()
+            try:
+                ajouter_saisie_temps(self.id_utilisateur, id_tache, jour, debut, fin, heures)
+            except ValueError as e:
+                QMessageBox.warning(self, "Erreur", str(e))
+                return
+            except Exception as e:
+                QMessageBox.critical(self, "Erreur", f"La saisie n'a pas pu être enregistrée :\n{e}")
+                return
 
-            self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))
+            # Afficher la semaine de la saisie
+            self.start_of_week = jour - timedelta(days=jour.weekday())
             self.afficherSemaine()
 
     def afficher_employe(self, employe):
