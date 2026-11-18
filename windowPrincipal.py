@@ -43,7 +43,7 @@ class WindowPrincipal(QWidget):
         self.pages = QStackedWidget()
         self.page_accueil = WindowListProjets(role, id_utilisateur)
         self.page_list_employe = WindowListEmployes(role)
-        self.page_feuille_de_temps = WindowFeuilleDeTemps()
+        self.page_feuille_de_temps = WindowFeuilleDeTemps(id_utilisateur=id_utilisateur)
         self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role, id_utilisateur)
         self.page_comptes = WindowComptesEnAttente()

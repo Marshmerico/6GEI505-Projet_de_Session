@@ -366,3 +366,21 @@ def chercher_details_tache(id_tache):
     finally:
         curseur.close()
         connexion.close()
+
+
+def ajouter_heures_tache(id_tache, heures):
+    """Ajoute des heures travaillées au total réel de la tâche (Simon, #17)."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s",
+            (heures, id_tache),
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
