@@ -104,9 +104,7 @@ class WindowFeuilleDeTemps(QMainWindow):
         #boutons dajout
         rangeeDuBas = QHBoxLayout()
         rangeeDuBas.setContentsMargins(90, 0, 90, 0)
-
-        if role == Role.Admin:
-            rangeeDuBas.addWidget(QPushButton("Réinitialiser le mot de passe"))
+        
         rangeeDuBas.addStretch()
         rangeeDuBas.addWidget(QPushButton("Supprimer"))
         rangeeDuBas.addWidget(QPushButton("Modifier"))

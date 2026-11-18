@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS UTILISATEUR (
     mot_de_passe_hash VARCHAR(255) NOT NULL,
     id_role INT NOT NULL,
     est_actif BOOLEAN DEFAULT TRUE,
+    nb_echecs_connexion INT NOT NULL DEFAULT 0,
+    est_verrouille BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (id_role) REFERENCES ROLE(id_role)
 );
 

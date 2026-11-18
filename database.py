@@ -57,6 +57,11 @@ def chercher_list_gestionnaires():
 class ProjetExistantError(Exception):
     pass
 
+class CompteVerrouilleError(Exception):
+    pass
+
+MAX_ECHECS = 3
+
 def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debut, date_fin, liste_gestionnaires):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -143,28 +148,72 @@ def verifier_connexion(courriel, mot_de_passe):
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT u.id_utilisateur, u.prenom, u.nom, r.code_role,u.est_actif
+            SELECT u.id_utilisateur, u.prenom, u.nom, r.code_role, u.est_actif,
+                   u.mot_de_passe_hash, u.nb_echecs_connexion, u.est_verrouille
             FROM UTILISATEUR u
             JOIN ROLE r ON u.id_role = r.id_role
-            WHERE u.courriel = %s AND u.mot_de_passe_hash = %s 
-        """, (courriel, mdp_hash))
-
+            WHERE u.courriel = %s
+        """, (courriel,))
         resultat = curseur.fetchone()
-        if resultat:
-            id_utilisateur, prenom, nom, code_role, est_actif = resultat
-            return {
-                "id_utilisateur": id_utilisateur,
-                "prenom": prenom,
-                "nom": nom,
-                "role": code_role,
-                "est_actif": est_actif
-            }
-        else:
-            return None  # Connexion échouée
+        if resultat is None:
+            return None   # courriel inconnu : même réponse qu'un mauvais mot de passe
+
+        id_utilisateur, prenom, nom, code_role, est_actif, hash_bd, nb_echecs, est_verrouille = resultat
+
+        if est_verrouille:
+            raise CompteVerrouilleError()
+
+        if hash_bd != mdp_hash:
+            nb_echecs += 1
+            verrouiller = nb_echecs >= MAX_ECHECS
+            curseur.execute("""
+                UPDATE UTILISATEUR SET nb_echecs_connexion = %s, est_verrouille = %s
+                WHERE id_utilisateur = %s
+            """, (nb_echecs, verrouiller, id_utilisateur))
+            connexion.commit()
+            if verrouiller:
+                raise CompteVerrouilleError()
+            return None
+
+        # Bon mot de passe : on remet le compteur à zéro
+        curseur.execute(
+            "UPDATE UTILISATEUR SET nb_echecs_connexion = 0 WHERE id_utilisateur = %s",
+            (id_utilisateur,),
+        )
+        connexion.commit()
+
+        return {
+            "id_utilisateur": id_utilisateur,
+            "prenom": prenom,
+            "nom": nom,
+            "role": code_role,
+            "est_actif": est_actif,
+        }
     finally:
         curseur.close()
         connexion.close()
 
+def reinitialiser_mot_de_passe(id_utilisateur, nouveau_mdp):
+    if len(nouveau_mdp) < 4:
+        raise ValueError("Le mot de passe doit contenir au moins 4 caractères.")
+    mdp_hash = hashlib.sha256(nouveau_mdp.encode()).hexdigest()
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            UPDATE UTILISATEUR
+            SET mot_de_passe_hash = %s, nb_echecs_connexion = 0, est_verrouille = FALSE
+            WHERE id_utilisateur = %s
+        """, (mdp_hash, id_utilisateur))
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+        
 def chercher_comptes_en_attente():
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
