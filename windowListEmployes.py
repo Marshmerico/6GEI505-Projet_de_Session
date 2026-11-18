@@ -1,5 +1,6 @@
 from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit, QInputDialog, QMessageBox, QHBoxLayout
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from role import Role  
 from database import chercher_list_employes, reinitialiser_mot_de_passe
 
@@ -23,12 +24,14 @@ class WindowListEmployes(QWidget):
         self.liste_employes = QTableWidget()
         self.liste_employes.setFixedWidth(600)
         self.liste_employes.setFixedHeight(400)
-        self.liste_employes.setColumnCount(3)
-        self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Rôle"])
+        self.liste_employes.setColumnCount(4)
+        self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Rôle", "Statut"])
         header = self.liste_employes.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        self.liste_employes.setColumnHidden(3, role != Role.Admin )
         self.liste_employes.verticalHeader().setVisible(False)
         self.liste_employes.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.liste_employes.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -65,19 +68,24 @@ class WindowListEmployes(QWidget):
         
     def afficher_tableau(self, employes):
         self.liste_employes.setRowCount(len(employes))
-        for ligne_idx, (id_utilisateur, prenom, nom, role) in enumerate(employes):
+        for ligne_idx, (id_utilisateur, prenom, nom, role, est_verrouille) in enumerate(employes):
             item_prenom = QTableWidgetItem(prenom)
             item_prenom.setData(Qt.ItemDataRole.UserRole, id_utilisateur)
             self.liste_employes.setItem(ligne_idx, 0, item_prenom)
             self.liste_employes.setItem(ligne_idx, 1, QTableWidgetItem(nom))
             self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(role))
+            texte_statut = "Verrouillé" if est_verrouille else "Actif"
+            item_statut = QTableWidgetItem(texte_statut)
+            if est_verrouille :
+                item_statut.setForeground(QColor("red"))
+            self.liste_employes.setItem(ligne_idx, 3, item_statut)
 
     def filter_employes(self, text):
         texte_cherche = text.lower()
         employes_filtres = []
         #TODO : Ne pas afficher l'employé connecté
         for employe in self.tous_les_employes:
-            id_utilisateur, prenom, nom, role = employe
+            id_utilisateur, prenom, nom, role, est_verrouille = employe
             if (texte_cherche in prenom.lower()
                     or texte_cherche in nom.lower()
                     or texte_cherche in role.lower()):
@@ -91,6 +99,7 @@ class WindowListEmployes(QWidget):
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
         super().showEvent(event)
+        self.charger_donnees()
         self.liste_employes.clearSelection()
 
     def reinitialiser_mdp(self):
@@ -127,3 +136,5 @@ class WindowListEmployes(QWidget):
 
         QMessageBox.information(self, "Succès",
             f"Le mot de passe de {nom_complet} a été réinitialisé et son compte est déverrouillé.")
+        
+        self.charger_donnees()

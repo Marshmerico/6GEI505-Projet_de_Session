@@ -26,13 +26,13 @@ def chercher_list_employes():
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role
+        SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role, u.est_verrouille
             FROM UTILISATEUR u
             JOIN ROLE r ON u.id_role = r.id_role
             WHERE u.est_actif = TRUE
             ORDER BY u.nom, u.prenom
         """)
-        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role, est_verouille)
     finally:
         curseur.close()
         connexion.close()
@@ -213,7 +213,7 @@ def reinitialiser_mot_de_passe(id_utilisateur, nouveau_mdp):
     finally:
         curseur.close()
         connexion.close()
-        
+
 def chercher_comptes_en_attente():
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -222,6 +222,35 @@ def chercher_comptes_en_attente():
             SELECT id_utilisateur, prenom, nom, courriel FROM UTILISATEUR WHERE est_actif = FALSE
         """)
         return curseur.fetchall()   # (id_utilisateur, prenom, nom, courriel)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_comptes_verrouilles():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_utilisateur, prenom, nom, courriel FROM UTILISATEUR WHERE est_verrouille = TRUE
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, courriel)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def debloquer_compte(id_utilisateur):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            UPDATE UTILISATEUR SET est_verrouille = FALSE, nb_echecs_connexion = 0 WHERE id_utilisateur = %s
+        """, (id_utilisateur,))
+        connexion.commit()
+        return True
+    except Exception as e:
+        connexion.rollback()
+        print(f"Erreur lors du déblocage du compte : {e}")
+        return False
     finally:
         curseur.close()
         connexion.close()
