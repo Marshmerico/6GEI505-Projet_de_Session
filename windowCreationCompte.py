@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QMessageBox,
 )
-
+import re
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
 import sys
@@ -18,6 +18,8 @@ import hashlib
 
 from database import ouvrir_connexion
 import mysql.connector
+
+FORMAT_COURRIEL = r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"
 
 class WindowCreationCompte(QWidget):
     def __init__(self):
@@ -65,14 +67,18 @@ class WindowCreationCompte(QWidget):
 
     def creer(self):
         nom = self.nomEdit.text()
-        prenom = self.prenomEdit.text()
-        courriel = self.courrielEdit.text()
+        prenom = self.prenomEdit.text() 
+        courriel = self.courrielEdit.text().strip()
         mot_de_passe = self.motDePasseEdit.text()
         conf_mot_de_passe = self.motDePasseEdit2.text()
 
         if not nom or not prenom or not courriel or not mot_de_passe:
             QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
             return
+
+        if not re.fullmatch(FORMAT_COURRIEL,courriel):
+            QMessageBox.warning(self, "Erreur", "Le courriel doit avoir le format nom@domaine.com")
+            return            
 
         if mot_de_passe != conf_mot_de_passe:
             QMessageBox.warning(self, "Erreur", "Les mots de passe ne correspondent pas.")
