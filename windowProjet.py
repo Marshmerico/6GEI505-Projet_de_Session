@@ -46,6 +46,7 @@ class WindowProjet(QWidget):
                 liste.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
                 liste.setDefaultDropAction(Qt.DropAction.MoveAction)
             liste.setFixedHeight(250)
+            liste.itemClicked.connect(lambda item: self.afficher_temps_tache(item.data(Qt.ItemDataRole.UserRole)))
             if nom == "En attente":                    # EXEMPLE
                 liste.addItem("<Tâche>\n<sous-tache>") # (À remplacer)
             colonne = QVBoxLayout()

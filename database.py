@@ -174,7 +174,7 @@ def approuver_compte(id_utilisateur, id_role):
             connexion.close()
 
 
-def creer_tache_assignee(id_gestionnaire, id_projet, titre, id_employe):
+def creer_tache_assignee(id_gestionnaire, id_projet, titre, id_employe, heures_estimees):
     titre = titre.strip()
     if not titre or len(titre) > 150:
         raise ValueError("Le titre doit contenir moin de 150 caracteres.")
@@ -186,14 +186,14 @@ def creer_tache_assignee(id_gestionnaire, id_projet, titre, id_employe):
         connexion.start_transaction()
 
         curseur.execute("""
-            INSERT INTO TACHE (id_projet, titre)
-            SELECT pg.id_projet, %s
+            INSERT INTO TACHE (id_projet, titre, heures_estimees)
+            SELECT pg.id_projet, %s, %s
             FROM PROJET_GESTIONNAIRE pg
             JOIN UTILISATEUR u ON u.id_utilisateur = pg.id_utilisateur
             JOIN ROLE r ON r.id_role = u.id_role
             WHERE pg.id_projet = %s AND pg.id_utilisateur = %s
               AND u.est_actif = TRUE AND r.code_role = 'GESTIONNAIRE'
-        """, (titre, id_projet, id_gestionnaire))
+        """, (titre, heures_estimees, id_projet, id_gestionnaire))
 
         if curseur.rowcount !=1:
             raise ValueError("Seul le gestionnaire assigner peut creer une tache")
