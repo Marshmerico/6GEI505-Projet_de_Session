@@ -802,3 +802,131 @@ def chercher_statuts_approbation():
     finally:
         curseur.close()
         connexion.close()
+
+def supprimer_compte(id_utilisateur):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+
+    try:
+        curseur.execute(
+            "DELETE FROM UTILISATEUR WHERE id_utilisateur = %s",
+            (id_utilisateur,)
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_employes_gestionnaire(id_gestionnaire):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+
+    try:
+        curseur.execute("""
+            SELECT DISTINCT
+                u.id_utilisateur, u.prenom, u.nom,
+                r.description AS role, u.est_verrouille
+            FROM UTILISATEUR u
+            JOIN ROLE r ON r.id_role = u.id_role
+            JOIN AFFECTATION a ON a.id_utilisateur = u.id_utilisateur
+            JOIN TACHE t ON t.id_tache = a.id_tache
+            JOIN PROJET_GESTIONNAIRE pg ON pg.id_projet = t.id_projet
+            WHERE pg.id_utilisateur = %s
+              AND u.est_actif = TRUE
+              AND r.code_role = 'EMPLOYE'
+            ORDER BY u.nom, u.prenom
+        """, (id_gestionnaire,))
+        return curseur.fetchall()
+    finally:
+        curseur.close()
+        connexion.close()
+
+def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires):
+    nom = nom.strip()
+
+    if not nom or not description.strip():
+        raise ValueError("Le nom et la description sont obligatoires.")
+    if date_fin < date_debut:
+        raise ValueError("La date de fin doit être après la date de début.")
+    if not liste_gestionnaires:
+        raise ValueError("Choisissez au moins un gestionnaire.")
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+
+    try:
+        curseur.execute(
+            "SELECT id_projet FROM PROJET WHERE id_projet = %s",
+            (id_projet,)
+        )
+        if curseur.fetchone() is None:
+            raise ValueError("Projet introuvable.")
+
+        curseur.execute("""
+            UPDATE PROJET
+            SET nom = %s, description_projet = %s,
+                date_debut = %s, date_fin = %s
+            WHERE id_projet = %s
+        """, (nom, description, date_debut, date_fin, id_projet))
+
+        curseur.execute(
+            "DELETE FROM PROJET_GESTIONNAIRE WHERE id_projet = %s",
+            (id_projet,)
+        )
+
+        ids_gestionnaires = set(g[0] for g in liste_gestionnaires)
+        curseur.executemany("""
+            INSERT INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur)
+            VALUES (%s, %s)
+        """, [(id_projet, id_g) for id_g in ids_gestionnaires])
+
+        connexion.commit()
+
+    except mysql.connector.IntegrityError as erreur:
+        connexion.rollback()
+        if erreur.errno == 1062:
+            raise ProjetExistantError(nom)
+        raise
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def supprimer_projet(id_projet):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+
+    try:
+        #enelver les liens
+        curseur.execute("""
+            UPDATE TACHE
+            SET id_tache_parente = NULL
+            WHERE id_projet = %s
+        """, (id_projet,))
+
+        #on supprime les afectations
+        curseur.execute(
+            "DELETE FROM TACHE WHERE id_projet = %s",
+            (id_projet,)
+        )
+
+        curseur.execute(
+            "DELETE FROM PROJET WHERE id_projet = %s",
+            (id_projet,)
+        )
+
+        if curseur.rowcount != 1:
+            raise ValueError("Projet introuvable.")
+
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()

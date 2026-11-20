@@ -1,9 +1,9 @@
-from PyQt6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit
+from PyQt6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit, QMessageBox
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
-from database import chercher_list_projets, chercher_projets_employe
+from database import chercher_list_projets, chercher_projets_employe, supprimer_projet
 
 class WindowListProjets(QWidget):
     projet_selectionne = pyqtSignal(int)
@@ -44,10 +44,26 @@ class WindowListProjets(QWidget):
             self.btn_new_projet.setVisible(False)
 
         layout_principal = QVBoxLayout()
+
+        self.btn_modifier = QPushButton("Modifier")
+        self.btn_modifier.clicked.connect(self.open_modification_projet)
+        self.btn_supprimer = QPushButton("Supprimer le projet")
+        self.btn_supprimer.clicked.connect(self.supprimer_projet_selectionne)
+
+        self.btn_modifier.setVisible(role != Role.Employé)
+        self.btn_supprimer.setVisible(role != Role.Employé)
+
+        ligne_boutons = QHBoxLayout()
+        ligne_boutons.addStretch()
+        ligne_boutons.addWidget(self.btn_new_projet)
+        ligne_boutons.addWidget(self.btn_modifier)
+        ligne_boutons.addWidget(self.btn_supprimer)
+        ligne_boutons.addStretch()
+
         layout_principal.addWidget(label_titre)
         layout_principal.addLayout(recherche)
         layout_principal.addWidget(self.liste_projets, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout_principal.addWidget(self.btn_new_projet, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout_principal.addLayout(ligne_boutons)
 
         self.setLayout(layout_principal)
 
@@ -85,3 +101,49 @@ class WindowListProjets(QWidget):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
         super().showEvent(event)
         self.liste_projets.clearSelection()
+
+    def open_modification_projet(self):
+        if self.role == Role.Employé:
+            return
+
+        item = self.liste_projets.currentItem()
+        if item is None or not item.isSelected():
+            QMessageBox.warning(self, "Modifier", "Sélectionnez un projet.")
+            return
+
+        id_projet = item.data(Qt.ItemDataRole.UserRole)
+
+        self.fenetre_modification_projet = WindowCreationProjet(id_projet)
+        self.fenetre_modification_projet.projet_cree.connect(self.charger_projets)
+        self.fenetre_modification_projet.show()
+
+    def supprimer_projet_selectionne(self):
+        if self.role == Role.Employé:
+            return
+
+        item = self.liste_projets.currentItem()
+        if item is None or not item.isSelected():
+            QMessageBox.warning(self, "Supprimer", "Sélectionnez un projet.")
+            return
+
+        confirmation = QMessageBox.question(
+            self,
+            "Supprimer le projet",
+            f"Supprimer définitivement « {item.text()} » ?\n\n",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+
+        id_projet = item.data(Qt.ItemDataRole.UserRole)
+
+        try:
+            supprimer_projet(id_projet)
+        except Exception as erreur:
+            QMessageBox.critical(self, "Erreur", str(erreur))
+            return
+
+        self.charger_projets()
+        QMessageBox.information(self, "Succès", "Le projet a été supprimé.")
