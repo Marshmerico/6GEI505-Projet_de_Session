@@ -1,7 +1,7 @@
-from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit
+from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QHBoxLayout , QWidget, QLineEdit
 from PyQt6.QtCore import Qt, pyqtSignal
 from role import Role  
-from database import chercher_list_employes
+from database import chercher_list_employes, chercher_statuts_approbation
 
 
 class WindowListEmployes(QWidget):
@@ -23,12 +23,14 @@ class WindowListEmployes(QWidget):
         self.liste_employes = QTableWidget()
         self.liste_employes.setFixedWidth(600)
         self.liste_employes.setFixedHeight(400)
-        self.liste_employes.setColumnCount(3)
-        self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Rôle"])
+        self.liste_employes.setColumnCount(4)
+        self.liste_employes.setHorizontalHeaderLabels(["", "Prénom", "Nom", "Rôle"])
         header = self.liste_employes.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.liste_employes.setColumnWidth(0, 40)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.liste_employes.verticalHeader().setVisible(False)
         self.liste_employes.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.liste_employes.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -50,6 +52,7 @@ class WindowListEmployes(QWidget):
     def charger_donnees(self):
         #Va chercher les données à la base de données
         self.tous_les_employes = chercher_list_employes()
+        self.statuts = chercher_statuts_approbation()
         self.afficher_tableau(self.tous_les_employes)
         
     def afficher_tableau(self, employes):
@@ -57,9 +60,31 @@ class WindowListEmployes(QWidget):
         for ligne_idx, (id_utilisateur, prenom, nom, role) in enumerate(employes):
             item_prenom = QTableWidgetItem(prenom)
             item_prenom.setData(Qt.ItemDataRole.UserRole, id_utilisateur)
-            self.liste_employes.setItem(ligne_idx, 0, item_prenom)
-            self.liste_employes.setItem(ligne_idx, 1, QTableWidgetItem(nom))
-            self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(role))
+            self.liste_employes.setItem(ligne_idx, 1, item_prenom)
+            self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(nom))
+            self.liste_employes.setItem(ligne_idx, 3, QTableWidgetItem(role))
+
+            total, attente = self.statuts.get(id_utilisateur, (0,0))
+            if total == 0:
+                couleur = "#9e9e9e"
+            elif attente > 0:
+                couleur = "#FFFF00"
+            else:
+                couleur = "#008000"
+            
+            point = QPushButton()
+            point.setStyleSheet(
+                f"min-width: 16px; max-width: 16px; min-height: 16px; max-height: 16px;"
+                f"border-radius: 8px; border: none; background-color: {couleur};"
+                )
+            point.clicked.connect(lambda _, i=id_utilisateur, n=f"{prenom} {nom}": self.employeSelectionne.emit(n, i))
+            boite_point = QWidget()
+            layout_point = QHBoxLayout(boite_point)
+            layout_point.setContentsMargins(0,0,0,0)
+            layout_point.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout_point.addWidget(point)
+            self.liste_employes.setCellWidget(ligne_idx,0,boite_point)
+
 
     def filter_employes(self, text):
         texte_cherche = text.lower()
@@ -76,12 +101,13 @@ class WindowListEmployes(QWidget):
 
     def transmettre_employe_selectionne(self, item):
         ligne = item.row()
-        item_prenom = self.liste_employes.item(ligne, 0)
+        item_prenom = self.liste_employes.item(ligne, 1)
         id_employe = item_prenom.data(Qt.ItemDataRole.UserRole)
-        nom_complet = f"{item_prenom.text()} {self.liste_employes.item(ligne, 1).text()}"
+        nom_complet = f"{item_prenom.text()} {self.liste_employes.item(ligne, 2).text()}"
         self.employeSelectionne.emit(nom_complet, id_employe)
 
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
         super().showEvent(event)
+        self.charger_donnees()
         self.liste_employes.clearSelection()

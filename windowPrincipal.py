@@ -60,7 +60,7 @@ class WindowPrincipal(QWidget):
         layout_principal.addWidget(self.pages)
 
         self.btn_accueil.clicked.connect(lambda : self.pages.setCurrentIndex(0))
-        self.btn_employe.clicked.connect(lambda : self.pages.setCurrentIndex(1))
+        self.btn_employe.clicked.connect(self.ouvrir_liste_employe)
         self.btn_feuille_de_temps.clicked.connect(lambda : self.pages.setCurrentIndex(2))
         self.page_list_employe.employeSelectionne.connect(self.ouvrir_feuille_temps_employe)
         self.page_accueil.projet_selectionne.connect(self.ouvrir_projet)
@@ -75,6 +75,10 @@ class WindowPrincipal(QWidget):
     def ouvrir_projet(self, nom):
         self.page_projet.afficher_projet(nom)
         self.pages.setCurrentIndex(3)
+
+    def ouvrir_liste_employe(self):
+        self.page_list_employe.charger_donnees()
+        self.pages.setCurrentWidget(self.page_list_employe)
 
     def deconnexion(self):
         from windowConnexion import WindowConnexion

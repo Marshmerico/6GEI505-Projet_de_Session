@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS SAISIE_TEMPS (
     heure_debut TIME NOT NULL,
     heure_fin TIME NOT NULL,
     heures DECIMAL (10,2) NOT NULL,
+    approuve BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (id_utilisateur) REFERENCES UTILISATEUR(id_utilisateur),
     FOREIGN KEY (id_tache) REFERENCES TACHE(id_tache) ON DELETE CASCADE
 );

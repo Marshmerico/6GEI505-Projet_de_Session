@@ -250,7 +250,6 @@ def ajouter_heures_tache(id_tache, heures, id_utilisateur, date_saisie, heure_de
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s", (heures, id_tache))
         curseur.execute("""
         INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
         VALUES (%s, %s, %s, %s, %s, %s)""", (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures))
@@ -263,12 +262,32 @@ def ajouter_heures_tache(id_tache, heures, id_utilisateur, date_saisie, heure_de
         connexion.close()
 
 
+def chercher_saisies_employe_semaine(id_employe, date_debut, date_fin):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+        SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, p.nom, s.approuve
+        FROM SAISIE_TEMPS s
+        JOIN TACHE t ON t.id_tache = s.id_tache
+        JOIN PROJET p ON p.id_projet = t. id_projet
+        WHERE s.id_utilisateur = %s AND s.date_saisie BETWEEN %s and %s
+        ORDER BY s.date_saisie, s.heure_debut
+        """, (id_employe, date_debut, date_fin))
+
+        return [(id_saisie,jour, (datetime.min + debut).time(), (datetime.min +fin).time(), projet, bool(approuve)) for id_saisie,jour, debut, fin, projet, approuve in curseur.fetchall()]
+
+    finally:
+        curseur.close()
+        connexion.close()
+
+
 def chercher_saisies_semaine(id_utilisateur, date_debut, date_fin):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-        SELECT s.date_saisie, s.heure_debut, s.heure_fin, p.nom
+        SELECT s.date_saisie, s.heure_debut, s.heure_fin, p.nom, s.approuve
         FROM SAISIE_TEMPS s
         JOIN TACHE t ON t.id_tache = s.id_tache
         JOIN PROJET p ON p.id_projet = t. id_projet
@@ -276,7 +295,7 @@ def chercher_saisies_semaine(id_utilisateur, date_debut, date_fin):
         ORDER BY s.date_saisie, s.heure_debut
         """, (id_utilisateur, date_debut, date_fin))
         
-        return [(jour,(datetime.min + debut).time(),(datetime.min + fin).time(),projet) for jour, debut, fin, projet in curseur.fetchall()]
+        return [(jour,(datetime.min + debut).time(),(datetime.min + fin).time(),projet, bool(approuve)) for jour, debut, fin, projet, approuve in curseur.fetchall()]
 
     finally:
         curseur.close()
@@ -308,6 +327,42 @@ def chercher_projets_employe(id_employe):
 
         return [ligne[0] for ligne in curseur.fetchall()]
 
+    finally:
+        curseur.close()
+        connexion.close()
+
+def approuver_saisie(id_saisie):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("UPDATE SAISIE_TEMPS SET approuve = TRUE WHERE id_saisie = %s AND approuve = FALSE", (id_saisie,))
+        modifie = curseur.rowcount == 1
+        if modifie:
+            curseur.execute("""
+            UPDATE TACHE t
+            JOIN SAISIE_TEMPS s ON s.id_tache = t.id_tache
+            SET t.heures_totales = t.heures_totales + s.heures
+            WHERE s.id_saisie = %s
+            """, (id_saisie,))
+        connexion.commit()
+        return modifie
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_statuts_approbation():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+        SELECT id_utilisateur, COUNT(*), SUM(approuve = FALSE)
+        FROM SAISIE_TEMPS
+        GROUP BY id_utilisateur
+        """)
+        return {id_u: (int(total), int(attente)) for id_u, total, attente in curseur.fetchall()}
     finally:
         curseur.close()
         connexion.close()
