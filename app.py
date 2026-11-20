@@ -8,7 +8,7 @@ app.setStyleSheet("""
     QPushButton {
     
         min-width : 120px;
-        min-height : 15px;
+        height : 18px;
         max-width : 160px;    
     }
     QPushButton#boutonArborescence {
