@@ -64,18 +64,17 @@ class CompteVerrouilleError(Exception):
 
 MAX_ECHECS = 3
 
-def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debut, date_fin, liste_gestionnaires):
+def inserer_projer_avec_gestionnaires(nom, description_projet, id_modele, date_debut, date_fin, liste_gestionnaires):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
 
     try:
-        est_template = 0 if modele == "Aucun" else 1
 
         requete_projet = """
             INSERT INTO PROJET (nom, description_projet, est_template, date_debut, date_fin)
             VALUES (%s, %s, %s, %s, %s)
         """
-        valeurs_projet = (nom, description_projet, est_template, date_debut, date_fin)
+        valeurs_projet = (nom, description_projet, 0, date_debut, date_fin)
         curseur.execute(requete_projet, valeurs_projet)
 
         # Récupérer l'ID du projet qui vient d'être créé
@@ -95,6 +94,8 @@ def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debu
                 valeurs_liaison.append((id_nouveau_projet, id_utilisateur))
 
             curseur.executemany(requete_gestionnaire, valeurs_liaison)
+        if id_modele is not None:
+            copier_taches(curseur, id_modele, id_nouveau_projet)
 
         # Valider toutes les modifications dans MySQL
         connexion.commit()

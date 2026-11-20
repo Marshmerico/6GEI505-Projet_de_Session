@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
 from role import Role
-from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError, chercher_projet, modifier_projet
+from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError, chercher_projet, modifier_projet, chercher_list_modeles
 
 
 
@@ -40,7 +40,9 @@ class WindowCreationProjet(QWidget):
         self.NomEdit = QLineEdit()
         self.DescriptionEdit = QTextEdit()
         self.ModeleEdit = QComboBox()
-        self.ModeleEdit.addItems(["Aucun","Modèle1", "Modèle2", "Modèle3"])
+        self.ModeleEdit.addItem("Aucun", None)
+        for id_modele, nom_modele in chercher_list_modeles():
+            self.ModeleEdit.addItem(nom_modele,id_modele)   
 
         self.tous_les_gestionnaires = chercher_list_gestionnaires()
 
@@ -178,7 +180,7 @@ class WindowCreationProjet(QWidget):
     def creer(self):
         nom = self.NomEdit.text().strip()
         description = self.DescriptionEdit.toPlainText().strip()
-        modele = self.ModeleEdit.currentText()
+        id_modele = self.ModeleEdit.currentData()
 
         if not nom or not description:
             QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs obligatoires.")
@@ -196,7 +198,6 @@ class WindowCreationProjet(QWidget):
             if employe is not None and employe not in gestionnaires_choisis:
                 gestionnaires_choisis.append(employe)
 
-        # Un gestionnaire qui crée un projet en devient automatiquement gestionnaire (énoncé 2.2)
         if self.id_projet is None and self.role == Role.Gestionnaire:
             if all(g[0] != self.id_utilisateur for g in gestionnaires_choisis):
                 gestionnaires_choisis.append((self.id_utilisateur,))
@@ -208,7 +209,7 @@ class WindowCreationProjet(QWidget):
         try:
             if self.id_projet is None:
                 inserer_projer_avec_gestionnaires(
-                    nom, description, modele,
+                    nom, description, id_modele,
                     date_debut.toPyDate(), date_fin.toPyDate(),
                     gestionnaires_choisis
                 )
