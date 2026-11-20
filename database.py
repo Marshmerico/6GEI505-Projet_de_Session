@@ -281,8 +281,6 @@ def chercher_saisies_semaine(id_utilisateur, date_debut, date_fin):
     finally:
         curseur.close()
         connexion.close()
-        
-
 
 
 def chercher_temps_tache(id_tache):
@@ -295,3 +293,21 @@ def chercher_temps_tache(id_tache):
         curseur.close()
         connexion.close()
 
+def chercher_projets_employe(id_employe):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+        SELECT DISTINCT p.nom
+        FROM AFFECTATION a
+        JOIN TACHE t ON t.id_tache = a.id_tache
+        JOIN PROJET p ON p.id_projet = t.id_projet
+        WHERE a.id_utilisateur = %s
+        ORDER BY p.nom
+        """, (id_employe,))
+
+        return [ligne[0] for ligne in curseur.fetchall()]
+
+    finally:
+        curseur.close()
+        connexion.close()

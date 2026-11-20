@@ -68,8 +68,8 @@ class WindowPrincipal(QWidget):
 
         self.setLayout(layout_principal)
 
-    def ouvrir_feuille_temps_employe(self, employe):
-        self.page_employe.afficher_employe(employe)
+    def ouvrir_feuille_temps_employe(self, employe, id_employe):
+        self.page_employe.afficher_employe(employe, id_employe)
         self.pages.setCurrentWidget(self.page_employe)
 
     def ouvrir_projet(self, nom):

@@ -6,7 +6,7 @@ from database import chercher_list_employes
 
 class WindowListEmployes(QWidget):
 
-    employeSelectionne = pyqtSignal(str)
+    employeSelectionne = pyqtSignal(str, int)
 
     def __init__(self, role): 
         super().__init__()
@@ -55,7 +55,9 @@ class WindowListEmployes(QWidget):
     def afficher_tableau(self, employes):
         self.liste_employes.setRowCount(len(employes))
         for ligne_idx, (id_utilisateur, prenom, nom, role) in enumerate(employes):
-            self.liste_employes.setItem(ligne_idx, 0, QTableWidgetItem(prenom))
+            item_prenom = QTableWidgetItem(prenom)
+            item_prenom.setData(Qt.ItemDataRole.UserRole, id_utilisateur)
+            self.liste_employes.setItem(ligne_idx, 0, item_prenom)
             self.liste_employes.setItem(ligne_idx, 1, QTableWidgetItem(nom))
             self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(role))
 
@@ -73,7 +75,11 @@ class WindowListEmployes(QWidget):
         self.afficher_tableau(employes_filtres)
 
     def transmettre_employe_selectionne(self, item):
-        self.employeSelectionne.emit(item.text())
+        ligne = item.row()
+        item_prenom = self.liste_employes.item(ligne, 0)
+        id_employe = item_prenom.data(Qt.ItemDataRole.UserRole)
+        nom_complet = f"{item_prenom.text()} {self.liste_employes.item(ligne, 1).text()}"
+        self.employeSelectionne.emit(nom_complet, id_employe)
 
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""

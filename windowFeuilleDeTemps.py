@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_list_projets, chercher_taches_employe, ajouter_heures_tache, chercher_saisies_semaine
+from database import chercher_list_projets, chercher_taches_employe, ajouter_heures_tache, chercher_saisies_semaine, chercher_projets_employe
 
 
 class WindowFeuilleDeTemps(QMainWindow):
@@ -51,12 +51,12 @@ class WindowFeuilleDeTemps(QMainWindow):
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
-            projetComboBox = QLabel("<Projets de l'employé>")
+            self.label_projets = QLabel("<Projets de l'employé>")
 
             self.label_nom = QLabel("<Nom>")
             
             donnerEmploye.addRow("Nom :", self.label_nom)
-            donnerEmploye.addRow("Projets :", projetComboBox)
+            donnerEmploye.addRow("Projets :", self.label_projets)
             disposition.addLayout(donnerEmploye)
 
         
@@ -199,7 +199,11 @@ class WindowFeuilleDeTemps(QMainWindow):
             ajouter_heures_tache(id_tache, heures, self.id_utilisateur, jour, debut, fin)
             self.afficherSemaine()
 
-    def afficher_employe(self, employe):
+    def afficher_employe(self, employe, id_employe):
+        self.id_utilisateur = id_employe
         self.label_nom.setText(employe)
+        projets = chercher_projets_employe(id_employe)
+        self.label_projets.setText(", ".join(projets) if projets else "Aucun projet")
+        self.afficherSemaine()
 
 
