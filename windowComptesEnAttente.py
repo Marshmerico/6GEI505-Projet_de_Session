@@ -129,9 +129,5 @@ class WindowComptesEnAttente(QWidget):
         """Recharge la liste chaque fois que l'admin ouvre la page"""
         super().showEvent(event)
         self.charger_donnees()
-
-    def showEvent(self, event):
-        """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
-        super().showEvent(event)
         self.tableau.clearSelection()
 
