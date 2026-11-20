@@ -26,3 +26,16 @@ FROM PROJET p
 LEFT JOIN PROJET_GESTIONNAIRE pg ON p.id_projet = pg.id_projet
 LEFT JOIN UTILISATEUR u ON pg.id_utilisateur = u.id_utilisateur
 GROUP BY p.id_projet, p.nom, p.description_projet, p.budget_heures;
+
+# Voir bd tache
+SELECT
+    t.id_tache,
+    t.titre,
+    t.statut_tache,
+    t.id_tache_parente,
+    parent.titre AS titre_parent,
+    t.commentaires
+FROM TACHE t
+LEFT JOIN TACHE parent ON parent.id_tache = t.id_tache_parente
+WHERE t.id_projet = (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt')
+ORDER BY COALESCE(t.id_tache_parente, t.id_tache), t.id_tache_parente IS NOT NULL, t.id_tache;

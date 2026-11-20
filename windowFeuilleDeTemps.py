@@ -204,4 +204,9 @@ class WindowFeuilleDeTemps(QMainWindow):
     def afficher_employe(self, employe):
         self.label_nom.setText(employe)
 
+    def showEvent(self, event):
+        """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
+        super().showEvent(event)
+        self.tableau.clearSelection()   
+
 

@@ -6,12 +6,9 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPushButton,
     QFormLayout,
-    QComboBox,
     QHBoxLayout,
     QMessageBox,
 )
-
-from PyQt6.QtGui import QPixmap
 from PyQt6.QtCore import Qt
 import sys
 import hashlib

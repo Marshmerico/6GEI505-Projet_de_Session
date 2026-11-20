@@ -1,6 +1,4 @@
 ﻿from PyQt6.QtWidgets import (
-    QApplication,
-    QLineEdit,
     QWidget,
     QVBoxLayout,
     QLabel,
@@ -11,20 +9,17 @@
     QAbstractItemView,
     QListWidgetItem,
     QMessageBox,
-    QGroupBox,
+    QGroupBox
 )
-import sys
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
-from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache, chercher_details_tache
+from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache, chercher_details_tache, chercher_arborescence_taches, supprimer_tache_et_sous_tache, tache_a_sous_taches
 from windowCreationTache import WindowCreationTache
 from role import Role
+from dialogArborescence import DialogArborescence
+from statuts import STATUTS
+from dialogCommentaires import DialogCommentaire
+from alerte import Alerte
 
-STATUTS = {
-    "EN_ATTENTE": "En attente",
-    "ACTIVE": "Active",
-    "REVISION": "Révision",
-    "TERMINEE": "Terminée",
-}
 
 class ColonneKanban(QListWidget):
     tache_deplacee = pyqtSignal(int, str)   # (id_tache, nouveau statut)
@@ -42,13 +37,17 @@ class ColonneKanban(QListWidget):
         for id_tache in ids:
             self.tache_deplacee.emit(id_tache, self.statut)
 
+
 class WindowProjet(QWidget):
     def __init__(self, role: Role, id_utilisateur):
         super().__init__()
 
         self.role = role
         self.id_utilisateur = id_utilisateur
-        self.id_projet = None   
+        self.id_projet = None  
+        self.id_tache_parente = None
+        self.pile = []
+        self.id_tache_selectionnee = None 
 
         self.bouton_nouvelle_tache = QPushButton("Nouvelle tâche")
         self.bouton_nouvelle_tache.clicked.connect(self.ouvrir_creation_tache)
@@ -58,7 +57,18 @@ class WindowProjet(QWidget):
 
         self.label_titre_projet = QLabel("Projet : <Titre du projet>")
 
+        self.bouton_arborescence = QPushButton("☰")
+        self.bouton_arborescence.setObjectName("boutonArborescence")
+        self.bouton_arborescence.setFixedSize(32,28)
+        self.bouton_arborescence.clicked.connect(self.ouvrir_arborescence)
+        
+        self.bouton_retour = QPushButton("Retour")
+        self.bouton_retour.setVisible(False)
+        self.bouton_retour.clicked.connect(self.retour)
+
         header = QHBoxLayout()
+        header.addWidget(self.bouton_arborescence)
+        header.addWidget(self.bouton_retour)
         header.addWidget(self.bouton_nouvelle_tache)
         header.addStretch()
         header.addWidget(self.label_titre_projet)
@@ -95,16 +105,51 @@ class WindowProjet(QWidget):
         self.info_description.setWordWrap(True)
         self.info_prevues = QLabel("-")
         self.info_reelles = QLabel("-")
+        self.info_date_debut = QLabel("-")
         self.info_date_fin = QLabel("-")
         self.info_employes = QLabel("-")
         self.info_statut = QLabel("-")
+
+        self.cercle_reelles = QLabel("")
+        self.cercle_reelles.setFixedWidth(16)
+        ligne_reelles = QHBoxLayout()
+        ligne_reelles.setContentsMargins(0,0,0,0)
+        ligne_reelles.setSpacing(6)
+        ligne_reelles.addWidget(self.info_reelles)
+        ligne_reelles.addWidget(self.cercle_reelles)
+        ligne_reelles.addStretch()
+
+        self.cercle_date_fin = QLabel("")
+        self.cercle_date_fin.setFixedWidth(16)
+        ligne_date_fin = QHBoxLayout()
+        ligne_date_fin.setContentsMargins(0,0,0,0)
+        ligne_date_fin.setSpacing(6)
+        ligne_date_fin.addWidget(self.info_date_fin)
+        ligne_date_fin.addWidget(self.cercle_date_fin)
+        ligne_date_fin.addStretch()
+
         info.addRow("Nom :", self.info_nom)
         info.addRow("Description :", self.info_description)
         info.addRow("Heures prévues :", self.info_prevues)
-        info.addRow("Heures réelles :", self.info_reelles)
-        info.addRow("Date de fin :", self.info_date_fin)
+        info.addRow("Heures réelles :", ligne_reelles)
+        info.addRow("Date de début :", self.info_date_debut)
+        info.addRow("Date de fin :", ligne_date_fin)
         info.addRow("Employé(s) assigné(s) :", self.info_employes)
         info.addRow("Statut :", self.info_statut)
+
+        self.bouton_commentaires = QPushButton("Commentaires")
+        self.bouton_commentaires.setEnabled(False)
+        self.bouton_commentaires.clicked.connect(self.ouvrir_commentaires)
+
+        bas_tache = QHBoxLayout()
+        bas_tache.addStretch()
+        bas_tache.addWidget(self.bouton_commentaires)
+
+        layout_tache = QVBoxLayout()
+        layout_tache.setContentsMargins(10,10,10,10)
+        layout_tache.addLayout(info)
+        layout_tache.addStretch()
+        layout_tache.addLayout(bas_tache)
 
         self.projet_gestionnaires = QLabel("-")
         self.projet_gestionnaires.setWordWrap(True)
@@ -122,7 +167,7 @@ class WindowProjet(QWidget):
         info_projet.addRow("Description :", self.projet_description)
 
         groupe_tache = QGroupBox("Tâche sélectionnée")
-        groupe_tache.setLayout(info)
+        groupe_tache.setLayout(layout_tache)
         groupe_projet = QGroupBox("Projet")
         groupe_projet.setLayout(info_projet)
 
@@ -135,13 +180,16 @@ class WindowProjet(QWidget):
         boutons.addStretch()
 
     
-        self.bouton_supprimer = QPushButton("Supprimer")
+        self.bouton_supprimer = QPushButton("Supprimer tâche")
+        self.bouton_supprimer.clicked.connect(self.supprimer_tache)
         boutons.addWidget(self.bouton_supprimer)
         self.bouton_supprimer.setVisible(role != Role.Employé)
-        self.bouton_modifier = QPushButton("Modifier")
+        self.bouton_modifier = QPushButton("Modifier tâche")
         self.bouton_modifier.setVisible(role != Role.Employé)
+        self.bouton_modifier.clicked.connect(self.modifier_tache)
         boutons.addWidget(self.bouton_modifier)
-        self.bouton_ouvrir = QPushButton("Ouvrir")
+        self.bouton_ouvrir = QPushButton("Ouvrir tâche")
+        self.bouton_ouvrir.clicked.connect(self.ouvrir_tache)
         boutons.addWidget(self.bouton_ouvrir)
 
         layout = QVBoxLayout(self)
@@ -152,6 +200,8 @@ class WindowProjet(QWidget):
     
     def afficher_projet(self, id_projet):
       self.id_projet = id_projet
+      self.pile = []
+      self.id_tache_parente = None
       projet = chercher_projet(id_projet)
       if projet is None:
           return
@@ -189,7 +239,7 @@ class WindowProjet(QWidget):
             self.label_titre_projet.setText(self.label_titre_projet.text() + " (lecture seule)")
 
     def ouvrir_creation_tache(self):
-        self.window_creation_tache = WindowCreationTache(self.id_projet, self.id_utilisateur, self.role)
+        self.window_creation_tache = WindowCreationTache(self.id_projet, self.id_utilisateur, self.role, self.id_tache_parente)
         self.window_creation_tache.tache_creee.connect(self.charger_taches)
         self.window_creation_tache.show()
 
@@ -198,26 +248,46 @@ class WindowProjet(QWidget):
             liste.clear()
 
         if self.role == Role.Employé:
-            taches = chercher_taches_employe(self.id_utilisateur, self.id_projet)
+            taches = chercher_taches_employe(self.id_utilisateur, self.id_projet, self.id_tache_parente)
         else:
-            taches = chercher_taches_projet(self.id_projet)
+            taches = chercher_taches_projet(self.id_projet, self.id_tache_parente)
 
-        for id_tache, titre, statut in taches:
-            item = QListWidgetItem(titre)
+        for id_tache, titre, statut, a_sous_tache, h_prevues, h_reelles, d_debut, d_fin in taches:
+            texte = f"{titre} >" if a_sous_tache else titre
+            item = QListWidgetItem(texte)
             item.setData(Qt.ItemDataRole.UserRole, id_tache)
+            if statut != "TERMINEE":
+                _, _, niv = Alerte.evaluer_tache(statut, h_prevues, h_reelles, d_debut, d_fin)
+                if niv in Alerte.COULEURS_TACHE:
+                    couleur_fond, couleur_texte = Alerte.COULEURS_TACHE[niv]
+                    item.setBackground(couleur_fond)
+                    item.setForeground(couleur_texte)
+
             self.colonnes.get(statut, self.colonnes["EN_ATTENTE"]).addItem(item)
         self.afficher_tache(None)
+        self.mettre_a_jour_titre()
 
         
     def afficher_tache(self, item):
+        colonne_source = self.sender()
+        if isinstance(colonne_source, QListWidget):
+            self.effacer_autres_selections(colonne_source)
+
+        self.id_tache_selectionnee = None if item is None else item.data(Qt.ItemDataRole.UserRole)
         if item is None:
             details = None
         else:
             details = chercher_details_tache(item.data(Qt.ItemDataRole.UserRole))
 
         if details is None:
+            self.cercle_reelles.setText("")
+            self.cercle_date_fin.setText("")
+            self.bouton_commentaires.setEnabled(False)
+            self.bouton_modifier.setEnabled(False)
+            self.bouton_supprimer.setEnabled(False)
+            self.bouton_ouvrir.setEnabled(False)
             for label in (self.info_nom, self.info_description, self.info_prevues,
-                          self.info_reelles, self.info_date_fin, self.info_employes, self.info_statut):
+                          self.info_reelles, self.info_date_debut, self.info_date_fin, self.info_employes, self.info_statut):
                 label.setText("-")
             return
 
@@ -225,19 +295,145 @@ class WindowProjet(QWidget):
         self.info_description.setText(details["description"] or "-")
         self.info_prevues.setText(f"{details['heures_prevues'] or 0} h")
         self.info_reelles.setText(f"{details['heures_reelles'] or 0} h")
+        self.info_date_debut.setText(str(details["date_debut"] or "-"))
         self.info_date_fin.setText(str(details["date_fin"] or "-"))
         self.info_employes.setText(details["employes"] or "Aucun")
         self.info_statut.setText(STATUTS.get(details["statut"], details["statut"]))
 
+        if details["statut"] == "TERMINEE":
+            niv_h = None
+            niv_t = None
+        else:
+            niv_h, niv_t, _ = Alerte.evaluer_tache(details["statut"], details["heures_prevues"],details["heures_reelles"],details["date_debut"],details["date_fin"])
+        self.appliquer_cercle(self.cercle_reelles, niv_h)
+        self.appliquer_cercle(self.cercle_date_fin, niv_t)
+
+        if details["a_commentaire"]:
+            self.bouton_commentaires.setText("Commentaires >")
+        else:
+            self.bouton_commentaires.setText("Commentaires")
+        
+        self.bouton_commentaires.setEnabled(True)
+        self.bouton_modifier.setEnabled(details["statut"] != "TERMINEE")
+        self.bouton_supprimer.setEnabled(True)
+        self.bouton_ouvrir.setEnabled(True)
+
+    def appliquer_cercle(self, label_cercle, niveau):
+        couleur = Alerte.COULEUR_CERCLE.get(niveau)
+        if couleur:
+            label_cercle.setText("●")
+            label_cercle.setStyleSheet(f"color: {couleur}; font-size: 14px;")
+        else:
+            label_cercle.setText("")
+            label_cercle.setStyleSheet("")
+
     def changer_statut(self, id_tache, statut):
         try:
             modifier_statut_tache(id_tache, statut)
+            self.charger_taches()
         except Exception as e:
             QMessageBox.critical(self, "Erreur", f"Le statut n'a pas pu être enregistré :\n{e}")
             QTimer.singleShot(0, self.charger_taches)
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = WindowProjet(Role.Admin, 1)
-    window.show()
-    sys.exit(app.exec())
+    def ouvrir_tache(self):
+        if self.id_tache_selectionnee is None:
+            QMessageBox.information(self, "Ouvrir", "Veuillez d'abord sélectionner une tâche.")
+            return
+        titre = self.info_nom.text()
+        self.pile.append((self.id_tache_selectionnee, titre))
+        self.id_tache_parente = self.id_tache_selectionnee
+        self.charger_taches()
+
+    def retour(self):
+        if not self.pile:
+            return
+        self.pile.pop()
+        self.id_tache_parente = self.pile[-1][0] if self.pile else None
+        self.charger_taches()
+
+    def mettre_a_jour_titre(self):
+        chemin = " > ".join(titre for _, titre in self.pile)
+        base = self.label_titre_projet.text().split(" > ")[0]
+        self.label_titre_projet.setText(f"{base} > {chemin}" if chemin else base)
+        self.bouton_retour.setVisible(bool(self.pile))
+
+    def ouvrir_arborescence(self):
+        if self.id_projet is None:
+            return
+        id_emp = self.id_utilisateur if self.role == Role.Employé else None
+        lignes = chercher_arborescence_taches(self.id_projet, id_emp)
+
+        dialogue = DialogArborescence(lignes, id_tache_courante=self.id_tache_parente, parent=self)
+        dialogue.tache_choisi.connect(self.aller_vers_kanban_tache)
+
+        pos_sous_bouton = self.bouton_arborescence.mapToGlobal(self.bouton_arborescence.rect().bottomLeft())
+        dialogue.move(pos_sous_bouton)
+        dialogue.show()
+
+    def aller_vers_kanban_tache(self, id_tache_parente, pile):
+        self.id_tache_parente = id_tache_parente
+        self.pile = pile
+        self.charger_taches()
+
+    def effacer_autres_selections(self, colonne_active):
+        for col in self.colonnes.values():
+            if col is not colonne_active:
+                col.clearSelection()
+                col.setCurrentItem(None)
+
+    def ouvrir_commentaires(self):
+        if self.id_tache_selectionnee is None:
+            return
+        dialog = DialogCommentaire(self.id_tache_selectionnee, self.info_nom.text(), parent=self,)
+        dialog.exec()
+
+    def supprimer_tache(self):
+        if self.id_tache_selectionnee is None:
+            QMessageBox.information(self, "Supprimer", "Veuillez d'abord sélectionner une tâche pour la supprimer.")
+            return
+
+        nom_tache = self.info_nom.text()
+        a_sous_taches = tache_a_sous_taches(self.id_tache_selectionnee)
+
+        message = f"Êtes-vous certains de vouloir suprimmer la tâche '{nom_tache}'?"
+        if a_sous_taches:
+            message = f"Êtes-vous certains de vouloir suprimmer la tâche '{nom_tache}' et ses sous-tâches?"
+
+        reponse = QMessageBox.question(
+            self,
+            "Confirmer la suppression",
+            message,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if reponse != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            supprimer_tache_et_sous_tache(self.id_tache_selectionnee)
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur", f"Impossible de supprimer la tâche :\n{e}")
+            return
+
+        self.charger_taches()
+
+    def modifier_tache(self):
+        if self.id_tache_selectionnee is None:
+            QMessageBox.information(self, "Modifier", "Veuillez d'abord sélectionner une tâche.")
+            return
+
+        details = chercher_details_tache(self.id_tache_selectionnee)
+        if details is not None and details["statut"] == "TERMINEE":
+            QMessageBox.warning(self, "Modifier", "Une tâche terminée ne peut pas être modifiée.")
+            return
+
+        self.window_modifier_tache = WindowCreationTache(
+            self.id_projet,
+            self.id_utilisateur,
+            self.role,
+            self.id_tache_parente,
+            id_tache=self.id_tache_selectionnee,
+        )
+        self.window_modifier_tache.tache_creee.connect(self.charger_taches)
+        self.window_modifier_tache.show()

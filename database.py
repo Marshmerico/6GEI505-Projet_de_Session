@@ -195,7 +195,7 @@ def approuver_compte(id_utilisateur, id_role):
             connexion.close()
 
 
-def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, heures_prevues, date_debut, date_fin, ids_employes):
+def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, heures_prevues, date_debut, date_fin, ids_employes, id_tache_parente=None):
     titre = titre.strip()
     if not ids_employes:
       raise ValueError("Veuillez choisir au moins un employé.")
@@ -215,9 +215,9 @@ def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, 
                 raise ValueError("Seul un gestionnaire de ce projet peut y créer des tâches.")
 
         curseur.execute("""
-            INSERT INTO TACHE (id_projet, titre, description, heures_prevues, date_debut, date_fin)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """, (id_projet, titre, description, heures_prevues, date_debut, date_fin))
+            INSERT INTO TACHE (id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin))
         id_tache = curseur.lastrowid
 
         curseur.executemany("""
@@ -234,18 +234,29 @@ def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, 
         connexion.close()
 
 
-def chercher_taches_employe(id_employe, id_projet):
+def chercher_taches_employe(id_employe, id_projet, id_tache_parente=None):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
 
     try:
-        curseur.execute("""
-            SELECT t.id_tache, t.titre, t.statut_tache
+        requete = """
+            SELECT t.id_tache, t.titre, t.statut_tache,
+                EXISTS (
+                    SELECT 1 FROM TACHE s WHERE s.id_tache_parente = t.id_tache
+                ) AS a_sous_tache,
+                t.heures_prevues, t.heures_totales, t.date_debut, t.date_fin
             FROM AFFECTATION a
             JOIN TACHE t ON t.id_tache = a.id_tache
             WHERE a.id_utilisateur = %s AND t.id_projet = %s
-            ORDER BY t.id_tache DESC
-        """, (id_employe,id_projet))
+        """
+        params = [id_employe, id_projet]
+        if id_tache_parente is None:
+            requete += " AND t.id_tache_parente is NULL"
+        else:
+            requete += " AND t.id_tache_parente = %s"
+            params.append(id_tache_parente)
+        requete += " ORDER BY t.id_tache DESC"
+        curseur.execute(requete, params)
         return curseur.fetchall()
 
     finally:
@@ -303,16 +314,32 @@ def chercher_employes_actifs():
         curseur.close()
         connexion.close()
 
-def chercher_taches_projet(id_projet):
+def chercher_taches_projet(id_projet, id_tache_parente=None):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("""
-            SELECT id_tache, titre, statut_tache
-            FROM TACHE
-            WHERE id_projet = %s
-            ORDER BY id_tache
-        """, (id_projet,))
+        if id_tache_parente is None:
+            curseur.execute("""
+                SELECT id_tache, titre, statut_tache,
+                    EXISTS (
+                        SELECT 1 FROM TACHE s WHERE s.id_tache_parente = TACHE.id_tache
+                    ) AS a_sous_tache,
+                    heures_prevues, heures_totales, date_debut, date_fin
+                FROM TACHE
+                WHERE id_projet = %s AND id_tache_parente IS NULL
+                ORDER BY id_tache
+            """, (id_projet,))
+        else:
+            curseur.execute("""
+                SELECT id_tache, titre, statut_tache,
+                    EXISTS (
+                        SELECT 1 FROM TACHE s WHERE s.id_tache_parente = TACHE.id_tache
+                    ) AS a_sous_tache,
+                    heures_prevues, heures_totales, date_debut, date_fin
+                FROM TACHE
+                WHERE id_projet = %s AND id_tache_parente = %s
+                ORDER BY id_tache
+            """, (id_projet, id_tache_parente))
         return curseur.fetchall()   # (id_tache, titre, statut_tache)
     finally:
         curseur.close()
@@ -342,7 +369,7 @@ def chercher_details_tache(id_tache):
     try:
         curseur.execute("""
             SELECT t.titre, t.description, t.heures_prevues, t.heures_totales,
-                   t.date_fin, t.statut_tache,
+                   t.date_debut, t.date_fin, t.statut_tache, t.commentaires,
                    GROUP_CONCAT(CONCAT(u.prenom, ' ', u.nom) SEPARATOR ', ')
             FROM TACHE t
             LEFT JOIN AFFECTATION a ON a.id_tache = t.id_tache
@@ -353,15 +380,31 @@ def chercher_details_tache(id_tache):
         ligne = curseur.fetchone()
         if ligne is None:
             return None
-        titre, description, prevues, reelles, date_fin, statut, employes = ligne
+        titre, description, prevues, reelles, date_debut, date_fin, statut, commentaires, employes = ligne
+        
+        curseur.execute("""
+            SELECT id_utilisateur
+            FROM AFFECTATION
+            WHERE id_tache = %s
+            ORDER BY id_utilisateur
+        """, (id_tache,))
+        ids_employes = [r[0] for r in curseur.fetchall()]
+        
+        if commentaires:
+            a_commentaire = True
+        else:
+            a_commentaire = False
         return {
             "titre": titre,
             "description": description,
             "heures_prevues": prevues,
             "heures_reelles": reelles,
+            "date_debut": date_debut,
             "date_fin": date_fin,
             "statut": statut,
+            "a_commentaire": a_commentaire,
             "employes": employes,
+            "ids_employes": ids_employes,
         }
     finally:
         curseur.close()
@@ -378,6 +421,203 @@ def ajouter_heures_tache(id_tache, heures):
             (heures, id_tache),
         )
         connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_arborescence_taches(id_projet, id_employe=None):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        if id_employe is not None:
+            curseur.execute("""
+                SELECT t.id_tache, t.id_tache_parente, t.titre, t.statut_tache, t.heures_prevues, t.heures_totales, t.date_debut, t.date_fin
+                FROM TACHE t
+                JOIN AFFECTATION a ON a.id_tache = t.id_tache
+                WHERE t.id_projet = %s AND a.id_utilisateur = %s
+                ORDER BY t.id_tache
+            """, (id_projet, id_employe))
+        else:
+            curseur.execute("""
+                SELECT id_tache, id_tache_parente, titre, statut_tache, heures_prevues, heures_totales, date_debut, date_fin
+                FROM TACHE
+                WHERE id_projet = %s
+                ORDER BY id_tache
+            """, (id_projet,))
+        return curseur.fetchall()
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_commentaires_tache(id_tache):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "SELECT commentaires FROM TACHE WHERE id_tache = %s",
+            (id_tache,),
+        )
+        ligne = curseur.fetchone()
+        return ligne[0] if ligne and ligne[0] else ""
+    finally:
+        curseur.close()
+        connexion.close()
+
+def enregistrer_commentaires_tache(id_tache, texte):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "UPDATE TACHE SET commentaires = %s WHERE id_tache = %s",
+            (texte, id_tache),
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def supprimer_tache_et_sous_tache(id_tache):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        ids_a_supprimer = []
+        a_explorer = [id_tache]
+
+        while a_explorer:
+            courant = a_explorer.pop(0)
+            ids_a_supprimer.append(courant)
+            curseur.execute(
+                "SELECT id_tache FROM TACHE WHERE id_tache_parente = %s",
+                (courant,),
+            )
+            enfants = [ligne[0] for ligne in curseur.fetchall()]
+            a_explorer.extend(enfants)
+
+        # Supprimer des sous-tâches les plus profondes vers la tâche principale
+        for id_courant in reversed(ids_a_supprimer):
+            curseur.execute(
+                "DELETE FROM TACHE WHERE id_tache = %s",
+                (id_courant,),
+            )
+
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def tache_a_sous_taches(id_tache):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "SELECT 1 FROM TACHE WHERE id_tache_parente = %s LIMIT 1",
+            (id_tache,),
+        )
+        return curseur.fetchone() is not None
+    finally:
+        curseur.close()
+        connexion.close()
+
+def modifier_tache_assignee(id_createur, est_admin, id_tache, titre, description, heures_prevues, date_debut, date_fin, ids_employes):
+    titre = titre.strip()
+    if not ids_employes:
+        raise ValueError("Veuillez choisir au moins un employé.")
+    if not titre or len(titre) > 150:
+        raise ValueError("Le nom de la tâche doit contenir entre 1 et 150 caractères.")
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute(
+            "SELECT id_projet, statut_tache FROM TACHE WHERE id_tache = %s",
+            (id_tache,),
+        )
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Tâche introuvable.")
+        id_projet, statut_tache = ligne
+
+        if statut_tache == "TERMINEE":
+            raise ValueError("Impossible de modifier une tâche terminée.")
+
+        if not est_admin:
+            curseur.execute("""
+                SELECT 1 FROM PROJET_GESTIONNAIRE
+                WHERE id_projet = %s AND id_utilisateur = %s
+            """, (id_projet, id_createur))
+            if curseur.fetchone() is None:
+                raise ValueError("Seul un gestionnaire de ce projet peut y modifier des tâches.")
+
+        curseur.execute("""
+            UPDATE TACHE
+            SET titre = %s,
+                description = %s,
+                heures_prevues = %s,
+                date_debut = %s,
+                date_fin = %s
+            WHERE id_tache = %s
+        """, (titre, description, heures_prevues, date_debut, date_fin, id_tache))
+
+        curseur.execute("DELETE FROM AFFECTATION WHERE id_tache = %s", (id_tache,))
+        curseur.executemany(
+            "INSERT INTO AFFECTATION (id_utilisateur, id_tache) VALUES (%s, %s)",
+            [(id_employe, id_tache) for id_employe in ids_employes],
+        )
+        sous_taches_modifiees = []
+        a_modifie_debut = False
+        a_modifie_fin = False
+
+        def propager_dates(id_parent, borne_debut, borne_fin):
+            nonlocal a_modifie_debut, a_modifie_fin
+            curseur.execute(
+                "SELECT id_tache, titre, date_debut, date_fin FROM TACHE WHERE id_tache_parente = %s ORDER BY id_tache",
+                (id_parent,),
+            )
+            for id_enf, titre_enf, enf_debut, enf_fin in curseur.fetchall():
+                maj_debut = enf_debut
+                maj_fin = enf_fin
+                enfant_touche = False
+
+                if borne_debut and maj_debut and maj_debut < borne_debut:
+                    maj_debut = borne_debut
+                    a_modifie_debut = True
+                    enfant_touche = True
+
+                if borne_fin and maj_fin and maj_fin > borne_fin:
+                    maj_fin = borne_fin
+                    a_modifie_fin = True
+                    enfant_touche = True
+
+                if maj_debut and maj_fin and maj_fin < maj_debut:
+                    maj_fin = maj_debut
+
+                if enfant_touche:
+                    curseur.execute(
+                        "UPDATE TACHE SET date_debut = %s, date_fin = %s WHERE id_tache = %s",
+                        (maj_debut, maj_fin, id_enf),
+                    )
+                    if titre_enf not in sous_taches_modifiees:
+                        sous_taches_modifiees.append(titre_enf)
+
+                propager_dates(id_enf, maj_debut, maj_fin)
+
+        propager_dates(id_tache, date_debut, date_fin)
+
+        connexion.commit()
+        return {
+            "sous_taches": sous_taches_modifiees,
+            "debut": a_modifie_debut,
+            "fin": a_modifie_fin,
+        }
     except Exception:
         connexion.rollback()
         raise

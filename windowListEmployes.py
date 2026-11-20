@@ -1,6 +1,5 @@
-from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit
-from PyQt6.QtCore import Qt, pyqtSignal
-from role import Role  
+from PyQt6.QtWidgets import QHeaderView, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit
+from PyQt6.QtCore import Qt, pyqtSignal  
 from database import chercher_list_employes
 
 
@@ -22,7 +21,7 @@ class WindowListEmployes(QWidget):
 
         self.liste_employes = QTableWidget()
         self.liste_employes.setFixedWidth(600)
-        self.liste_employes.setFixedHeight(400)
+        self.liste_employes.setFixedHeight(500)
         self.liste_employes.setColumnCount(3)
         self.liste_employes.setHorizontalHeaderLabels(["Prénom", "Nom", "Rôle"])
         header = self.liste_employes.horizontalHeader()
@@ -62,9 +61,8 @@ class WindowListEmployes(QWidget):
     def filter_employes(self, text):
         texte_cherche = text.lower()
         employes_filtres = []
-        #TODO : Ne pas afficher l'employé connecté
         for employe in self.tous_les_employes:
-            id_utilisateur, prenom, nom, role = employe
+            prenom, nom, role = employe
             if (texte_cherche in prenom.lower()
                     or texte_cherche in nom.lower()
                     or texte_cherche in role.lower()):

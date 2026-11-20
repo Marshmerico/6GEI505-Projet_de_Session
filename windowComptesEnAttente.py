@@ -16,6 +16,7 @@ class WindowComptesEnAttente(QWidget):
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
         self.tableau = QTableWidget()
+        self.tableau.setFixedHeight(500)
         self.tableau.setFixedWidth(600)
         self.tableau.setColumnCount(3)
         self.tableau.setHorizontalHeaderLabels(["Prénom", "Nom", "Courriel"])
@@ -80,9 +81,8 @@ class WindowComptesEnAttente(QWidget):
         super().showEvent(event)
         self.charger_donnees()
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = WindowComptesEnAttente()
-    window.show()
-    sys.exit(app.exec())
+    def showEvent(self, event):
+        """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
+        super().showEvent(event)
+        self.tableau.clearSelection()
 

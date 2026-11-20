@@ -1,5 +1,4 @@
 from PyQt6.QtWidgets import (
-    QApplication,
     QDateEdit,
     QLineEdit,
     QWidget,
@@ -15,26 +14,35 @@ from PyQt6.QtWidgets import (
     QDateEdit,
 )
 from PyQt6.QtCore import Qt, QDate, pyqtSignal
-from database import chercher_employes_actifs, creer_tache_assignee
+from database import chercher_employes_actifs, creer_tache_assignee, chercher_details_tache, modifier_tache_assignee, chercher_projet
 from role import Role
-import sys
 
 class WindowCreationTache(QWidget):
     tache_creee = pyqtSignal()
-    def __init__(self, id_projet, id_utilisateur, role):
+    def __init__(self, id_projet, id_utilisateur, role, id_tache_parente = None, id_tache=None):
 
         super().__init__()
 
         self.id_projet = id_projet
         self.id_utilisateur = id_utilisateur
         self.role = role
+        self.id_tache_parente = id_tache_parente
+        self.id_tache = id_tache
+        self.mode_modification = id_tache is not None
 
-        self.setWindowTitle("Création d'une tâche")
-        self.setFixedSize(400, 420)
+        tache_info = None
+        if self.mode_modification:
+            tache_info = chercher_details_tache(self.id_tache)
+            texte = "Modification d'une tâche"
+        else:
+            texte = "Création d'une sous-tâche" if id_tache_parente else "Création d'une tâche"
+        
+        self.setWindowTitle(texte)
+        self.setFixedSize(400, 520)
 
         disposition = QVBoxLayout(self)
 
-        titre = QLabel("Création d'une tâche")
+        titre = QLabel(texte)
         titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titre.setFixedHeight(50)
         disposition.addWidget(titre)
@@ -46,13 +54,44 @@ class WindowCreationTache(QWidget):
         self.HeuresPrevuEdit.setSuffix(" h")
         self.HeuresPrevuEdit.setMaximum(1000)
         self.DateDeDebutEdit = QDateEdit()
-        self.DateDeDebutEdit.setCalendarPopup(True)  
-        self.DateDeDebutEdit.setMinimumDate(QDate.currentDate())     
+        self.DateDeDebutEdit.setCalendarPopup(True)       
         self.DateDeDebutEdit.setDate(QDate.currentDate())
         self.DateDeFinEdit = QDateEdit()
-        self.DateDeFinEdit.setCalendarPopup(True) 
-        self.DateDeFinEdit.setMinimumDate(QDate.currentDate())      
+        self.DateDeFinEdit.setCalendarPopup(True)      
         self.DateDeFinEdit.setDate(QDate.currentDate())
+
+        if not self.mode_modification:
+            min_date_debut = QDate.currentDate()
+            max_date_fin = None
+
+            if id_tache_parente is not None:
+                parent_info = chercher_details_tache(id_tache_parente)
+                if parent_info:
+                    if parent_info["date_debut"]:
+                        date_parent_debut = parent_info["date_debut"]
+                        q_parent_debut = QDate(date_parent_debut.year, date_parent_debut.month, date_parent_debut.day)
+                        if q_parent_debut > min_date_debut:
+                            min_date_debut = q_parent_debut
+                    if parent_info["date_fin"]:
+                        date_parent_fin = parent_info["date_fin"]
+                        max_date_fin = QDate(date_parent_fin.year, date_parent_fin.month, date_parent_fin.day)
+            else:
+                projet_info = chercher_projet(id_projet)
+                if projet_info and projet_info["date_fin"]:
+                    date_proj_fin = projet_info["date_fin"]
+                    max_date_fin = QDate(date_proj_fin.year, date_proj_fin.month, date_proj_fin.day)
+
+            self.DateDeDebutEdit.setMinimumDate(min_date_debut)
+            self.DateDeFinEdit.setMinimumDate(min_date_debut)
+
+            if max_date_fin is not None and max_date_fin >= min_date_debut:
+                self.DateDeDebutEdit.setMaximumDate(max_date_fin)
+                self.DateDeFinEdit.setMaximumDate(max_date_fin)
+
+            self.DateDeDebutEdit.setDate(min_date_debut)
+            date_fin_defaut = max_date_fin if (max_date_fin is not None and max_date_fin >= min_date_debut) else min_date_debut
+            self.DateDeFinEdit.setDate(date_fin_defaut)
+
         self.tous_les_employes = chercher_employes_actifs()
         self.list_combobox_employe = []
         self.layoutEmployes = QVBoxLayout()
@@ -77,7 +116,8 @@ class WindowCreationTache(QWidget):
 
         boutonAnnuler = QPushButton("Annuler")
         boutonAnnuler.clicked.connect(self.close)
-        self.boutonCreer = QPushButton("Créer")
+        texte_bouton_valider = "Enregistrer" if self.mode_modification else "Créer"
+        self.boutonCreer = QPushButton(texte_bouton_valider)
         self.boutonCreer.clicked.connect(self.creer)
 
 
@@ -85,6 +125,9 @@ class WindowCreationTache(QWidget):
         boutons.addWidget(boutonAnnuler)
         boutons.addWidget(self.boutonCreer)
         disposition.addLayout(boutons)
+
+        if self.mode_modification and tache_info is not None:
+            self.remplir_avec_tache(tache_info)
 
     def creer(self):
         nom = self.NomEdit.text().strip()
@@ -106,11 +149,26 @@ class WindowCreationTache(QWidget):
             return
 
         try:
-            creer_tache_assignee(
-                self.id_utilisateur, self.role == Role.Admin, self.id_projet,
-                nom, description, heures,
-                date_debut.toPyDate(), date_fin.toPyDate(), ids_employes
-            )
+            resultat = None
+            if self.mode_modification:
+                resultat = modifier_tache_assignee(
+                    self.id_utilisateur,
+                    self.role == Role.Admin,
+                    self.id_tache,
+                    nom,
+                    description,
+                    heures,
+                    date_debut.toPyDate(),
+                    date_fin.toPyDate(),
+                    ids_employes,
+                )
+            else:
+                creer_tache_assignee(
+                    self.id_utilisateur, self.role == Role.Admin, self.id_projet,
+                    nom, description, heures,
+                    date_debut.toPyDate(), date_fin.toPyDate(), ids_employes,
+                    id_tache_parente=self.id_tache_parente
+                )
         except ValueError as e:
             QMessageBox.warning(self, "Erreur", str(e))
             return
@@ -118,7 +176,35 @@ class WindowCreationTache(QWidget):
             QMessageBox.critical(self, "Erreur", str(e))          # À COMPLÉTER : un QMessageBox.critical qui affiche str(e)
             return
 
-        QMessageBox.information(self, "Succès", f"La tâche '{nom}' a été créée.")
+        if self.mode_modification:
+            QMessageBox.information(self, "Succès", f"La tâche '{nom}' a été modifiée.")
+            if resultat and resultat["sous_taches"]:
+                nb_taches = len(resultat["sous_taches"])
+                selon_tache = "de la sous-tâche" if nb_taches == 1 else "des sous-tâches"
+                liste_str = ", ".join(resultat["sous_taches"])
+
+                if resultat["debut"] and resultat["fin"]:
+                    type_date = "de début et de fin"
+                    art_date = "les dates"
+                    verbe_auto = "Les dates vont"
+                elif resultat["debut"]:
+                    type_date = "de début"
+                    art_date = "la date"
+                    verbe_auto = "La date va"
+                else:
+                    type_date = "de fin"
+                    art_date = "la date"
+                    verbe_auto = "La date va"
+
+                msg = (
+                    f"En modifiant la date {type_date} de '{nom}' {art_date} {selon_tache} "
+                    f"suivantes : {liste_str} ne concorde plus, {verbe_auto} se changer automatiquement."
+                )
+                QMessageBox.information(self, "Mise à jour des sous-tâches", msg)
+        else:
+            texte_creation_reussi = "La sous-tâche" if self.id_tache_parente else "La tâche"
+            QMessageBox.information(self, "Succès", f"{texte_creation_reussi} '{nom}' a été créée.")
+
         self.tache_creee.emit()
         self.close()
 
@@ -161,8 +247,24 @@ class WindowCreationTache(QWidget):
         else:
             super().keyPressEvent(event)
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = WindowCreationTache(1,1, Role.Admin)
-    window.show()
-    sys.exit(app.exec())
+    def remplir_avec_tache(self, tache_info):
+        self.NomEdit.setText(tache_info["titre"] or "")
+        self.DescriptionEdit.setPlainText(tache_info["description"] or "")
+        self.HeuresPrevuEdit.setValue(float(tache_info["heures_prevues"] or 0))
+
+        if tache_info["date_debut"]:
+            d_debut = tache_info["date_debut"]
+            self.DateDeDebutEdit.setDate(QDate(d_debut.year, d_debut.month, d_debut.day))
+        if tache_info["date_fin"]:
+            d_fin = tache_info["date_fin"]
+            self.DateDeFinEdit.setDate(QDate(d_fin.year, d_fin.month, d_fin.day))
+
+        ids_employes = tache_info.get("ids_employes") or []
+        if ids_employes:
+            while len(self.list_combobox_employe) < len(ids_employes):
+                self.ajouter_champ_employe()
+            for combo, id_emp in zip(self.list_combobox_employe, ids_employes):
+                idx = combo.findData(id_emp)
+                if idx != -1:
+                    combo.setCurrentIndex(idx)
+            self.mettre_a_jour_tous_les_combobox()

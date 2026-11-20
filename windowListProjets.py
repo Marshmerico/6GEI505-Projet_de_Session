@@ -29,7 +29,7 @@ class WindowListProjets(QWidget):
 
         self.liste_projets = QListWidget()
         self.liste_projets.setFixedWidth(600)
-        self.liste_projets.setFixedHeight(350)
+        self.liste_projets.setFixedHeight(500)
         self.liste_projets.itemDoubleClicked.connect(self.open_window_projet)
 
         self.liste_initial_projet = []
@@ -76,8 +76,12 @@ class WindowListProjets(QWidget):
 
     def afficher_projets(self, projets):
         self.liste_projets.clear()
-        #TODO : Si user est employé seulement sa liste assigné de projet
         for id_projet, nom in projets:
             item = QListWidgetItem(nom)
             item.setData(Qt.ItemDataRole.UserRole, id_projet)   # on garde l'id dans l'item
             self.liste_projets.addItem(item)
+
+    def showEvent(self, event):
+        """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
+        super().showEvent(event)
+        self.liste_projets.clearSelection()

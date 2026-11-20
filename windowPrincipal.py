@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QLabel, QMessageBox, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
+from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QStackedWidget, QWidget
 
 from role import Role
 from windowListProjets import WindowListProjets
@@ -13,7 +13,7 @@ class WindowPrincipal(QWidget):
         self.id_utilisateur = id_utilisateur
 
         self.setWindowTitle("LAG Inc. – Gestion de projets")
-        self.setFixedSize(900,600)
+        self.setFixedSize(900,700)
                 
         self.btn_accueil = QPushButton("Projets")
         self.btn_employe = QPushButton("Employés")

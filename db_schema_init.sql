@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS TACHE (
     date_fin DATE,
     statut_tache VARCHAR(20) NOT NULL DEFAULT 'EN_ATTENTE',
     heures_totales DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    commentaires TEXT NULL,
     FOREIGN KEY (id_projet) REFERENCES PROJET(id_projet),
     FOREIGN KEY (id_tache_parente) REFERENCES TACHE(id_tache)
 );
@@ -156,6 +157,26 @@ INSERT IGNORE INTO TACHE (id_tache, id_projet, titre, description, heures_prevue
 (1014, (SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), 'Tableau de bord des livrables', 'Vue d''ensemble des livrables et de leur échéance.', 24.00, '2026-12-08', '2027-01-10', 'EN_ATTENTE'),
 (1015, (SELECT id_projet FROM PROJET WHERE nom = 'Portail de Suivi de Projet'), 'Gestion des droits d''accès', 'Règles d''accès selon le rôle (RBAC).', 14.00, '2026-12-15', '2027-01-15', 'EN_ATTENTE');
 
+-- 5b. Sous-tâches (id_tache_parente = id de la tâche parente)
+INSERT IGNORE INTO TACHE (id_tache, id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin, statut_tache) VALUES
+-- Sous-tâches de 1003 « Page de connexion »
+(1016, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1003, 'Formulaire de connexion', 'Champs courriel et mot de passe, bouton de connexion.', 3.00, '2026-11-17', '2026-11-18', 'TERMINEE'),
+(1017, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1003, 'Hachage du mot de passe', 'Hachage SHA-256 et comparaison avec la base de données.', 2.00, '2026-11-17', '2026-11-19', 'TERMINEE'),
+(1018, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1003, 'Validation et messages d''erreur', 'Champs vides, compte inactif, identifiants invalides.', 3.00, '2026-11-18', '2026-11-20', 'ACTIVE'),
+(1019, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1003, 'Redirection selon le rôle', 'Ouverture de la bonne fenêtre selon Admin, Gestionnaire ou Employé.', 2.00, '2026-11-20', '2026-11-21', 'EN_ATTENTE'),
+-- Sous-tâches de 1004 « Liste des employés »
+(1020, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1004, 'Requête des employés actifs', 'Fonction chercher_list_employes() dans database.py.', 2.00, '2026-11-18', '2026-11-20', 'TERMINEE'),
+(1021, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1004, 'Tableau avec recherche', 'QTableWidget et filtre par prénom, nom ou rôle.', 4.00, '2026-11-19', '2026-11-23', 'ACTIVE'),
+(1022, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1004, 'Bouton Nouvel employé', 'Visible seulement pour l''administrateur.', 2.00, '2026-11-22', '2026-11-24', 'EN_ATTENTE'),
+-- Sous-tâches de 1005 « Feuille de temps hebdomadaire »
+(1023, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1005, 'Grille hebdomadaire', 'Tableau avec une colonne par jour de la semaine.', 6.00, '2026-11-20', '2026-11-26', 'EN_ATTENTE'),
+(1024, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1005, 'Saisie des heures et note', 'Heure de début, heure de fin et note par entrée.', 6.00, '2026-11-26', '2026-12-01', 'EN_ATTENTE'),
+(1025, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1005, 'Totaux par jour et par semaine', 'Calcul et affichage des totaux.', 4.00, '2026-11-28', '2026-12-02', 'EN_ATTENTE');
+
+-- Sous-sous-tâche : doit venir APRÈS son parent 1018 (clé étrangère)
+INSERT IGNORE INTO TACHE (id_tache, id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin, statut_tache) VALUES
+(1026, (SELECT id_projet FROM PROJET WHERE nom = 'Gestion Employés PyQt'), 1018, 'Message « mot de passe incorrect »', 'Affichage d''un QMessageBox clair sans révéler quel champ est faux.', 1.00, '2026-11-19', '2026-11-20', 'ACTIVE');
+
 -- 6. Affectations (employé -> tâche)
 INSERT IGNORE INTO AFFECTATION (id_utilisateur, id_tache) VALUES
 -- Compte de test 'employé' : tâches dans 2 projets (le 3e projet ne doit pas apparaître)
@@ -180,3 +201,11 @@ INSERT IGNORE INTO AFFECTATION (id_utilisateur, id_tache) VALUES
 ((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1006),
 ((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1014),
 ((SELECT id_utilisateur FROM UTILISATEUR WHERE courriel = 'mathieu.lavoie@lag.ca'), 1015);
+
+UPDATE TACHE
+SET commentaires = 'Première version des maquettes déposée.'
+WHERE id_tache = 1001;
+
+UPDATE TACHE
+SET commentaires = 'Hachage SHA-256 testé avec succès.'
+WHERE id_tache = 1003;
