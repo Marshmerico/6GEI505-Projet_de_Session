@@ -99,6 +99,42 @@ CREATE TABLE IF NOT EXISTS SAISIE_TEMPS (
     FOREIGN KEY (id_tache) REFERENCES TACHE(id_tache) ON DELETE CASCADE
 );
 
+-- =====================================================================
+-- Mise à jour des bases existantes
+-- CREATE TABLE IF NOT EXISTS ne modifie pas une table qui existe déjà.
+-- Cette procédure ajoute les colonnes manquantes, seulement si elles n'existent pas :
+-- le script peut donc être réexécuté après chaque git pull, sans ALTER TABLE à la main.
+-- =====================================================================
+DROP PROCEDURE IF EXISTS ajouter_colonne_si_absente;
+DELIMITER $$
+CREATE PROCEDURE ajouter_colonne_si_absente(IN p_table VARCHAR(64), IN p_colonne VARCHAR(64), IN p_definition VARCHAR(255))
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND LOWER(TABLE_NAME) = LOWER(p_table)
+          AND LOWER(COLUMN_NAME) = LOWER(p_colonne)
+    ) THEN
+        SET @requete = CONCAT('ALTER TABLE ', p_table, ' ADD COLUMN ', p_colonne, ' ', p_definition);
+        PREPARE instruction FROM @requete;
+        EXECUTE instruction;
+        DEALLOCATE PREPARE instruction;
+    END IF;
+END$$
+DELIMITER ;
+
+CALL ajouter_colonne_si_absente('UTILISATEUR', 'nb_echecs_connexion', 'INT NOT NULL DEFAULT 0');
+CALL ajouter_colonne_si_absente('UTILISATEUR', 'est_verrouille', 'BOOLEAN NOT NULL DEFAULT FALSE');
+CALL ajouter_colonne_si_absente('TACHE', 'description', 'TEXT');
+CALL ajouter_colonne_si_absente('TACHE', 'heures_prevues', 'DECIMAL(10, 2) NOT NULL DEFAULT 0');
+CALL ajouter_colonne_si_absente('TACHE', 'date_debut', 'DATE');
+CALL ajouter_colonne_si_absente('TACHE', 'date_fin', 'DATE');
+CALL ajouter_colonne_si_absente('TACHE', 'heures_totales', 'DECIMAL(10, 2) NOT NULL DEFAULT 0');
+CALL ajouter_colonne_si_absente('TACHE', 'commentaires', 'TEXT NULL');
+CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'approuve', 'BOOLEAN NOT NULL DEFAULT FALSE');
+
+DROP PROCEDURE ajouter_colonne_si_absente;
+
 -- 1. Insertion des 3 projets
 INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures, date_debut, date_fin) VALUES 
 ('Gestion Employés PyQt', 'Développement de l''interface de gestion des employés et des temps de travail avec PyQt6 et MySQL.', 0, 120.50, '2026-11-15', '2026-12-15'),
