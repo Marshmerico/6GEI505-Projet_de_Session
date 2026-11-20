@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_list_projets, chercher_taches_employe, ajouter_heures_tache
+from database import chercher_list_projets, chercher_taches_employe, ajouter_heures_tache, chercher_saisies_semaine
 
 
 class WindowFeuilleDeTemps(QMainWindow):
@@ -125,13 +125,19 @@ class WindowFeuilleDeTemps(QMainWindow):
         end_of_week = self.start_of_week + timedelta(days=6)
         self.semaine.setText(f"Semaine du {self.start_of_week.strftime('%d/%m/%Y')} au {end_of_week.strftime('%d/%m/%Y')}")
 
+        saisies = {}
+        if self.id_utilisateur is not None:
+            for jour_saisie, debut, fin, projet in chercher_saisies_semaine(self.id_utilisateur, self.start_of_week, end_of_week):
+                saisies.setdefault(jour_saisie, []).append((debut, fin, projet))
+
         for i in range(7):
             jour = self.start_of_week + timedelta(days=i)
-            saisie = self.saisirParDate.get(jour, [])
+            saisie = saisies.get(jour, [])
             ligne = []
             for debut, fin, projet in saisie:
                 ligne.append(f"{debut.strftime('%H:%M')} - {fin.strftime('%H:%M')} ({projet})")
             self.tableau.setItem(0, i, QTableWidgetItem("\n".join(ligne)))
+
     def ajouterHeure(self):
 
         fenetre = QDialog(self)
@@ -187,13 +193,10 @@ class WindowFeuilleDeTemps(QMainWindow):
                 return
             id_tache = enterTache.currentData()
             if id_tache is None:
-                QMessageBox.warning(self, "Erreur", "L'heure de fin doit être après l'heure de début.")
+                QMessageBox.warning(self, "Erreur", "Veuillez sélectionner une tâche")
                 return
             heures = round((datetime.combine(jour,fin) - datetime.combine(jour,debut)).total_seconds() / 3600, 2)
-            ajouter_heures_tache(id_tache, heures)
-            projet = enterProjet.currentText()
-
-            self.saisirParDate.setdefault(jour, []).append((debut, fin, projet))
+            ajouter_heures_tache(id_tache, heures, self.id_utilisateur, jour, debut, fin)
             self.afficherSemaine()
 
     def afficher_employe(self, employe):

@@ -1,5 +1,6 @@
 import mysql.connector
 import hashlib
+from datetime import datetime
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -245,15 +246,42 @@ def chercher_taches_employe(id_employe, id_projet):
 
 
 
-def ajouter_heures_tache(id_tache, heures):
+def ajouter_heures_tache(id_tache, heures, id_utilisateur, date_saisie, heure_debut, heure_fin):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         curseur.execute("UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s", (heures, id_tache))
+        curseur.execute("""
+        INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
+        VALUES (%s, %s, %s, %s, %s, %s)""", (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures))
         connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
     finally:
         curseur.close()
         connexion.close()
+
+
+def chercher_saisies_semaine(id_utilisateur, date_debut, date_fin):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+        SELECT s.date_saisie, s.heure_debut, s.heure_fin, p.nom
+        FROM SAISIE_TEMPS s
+        JOIN TACHE t ON t.id_tache = s.id_tache
+        JOIN PROJET p ON p.id_projet = t. id_projet
+        WHERE s.id_utilisateur = %s AND s.date_saisie BETWEEN %s AND %s
+        ORDER BY s.date_saisie, s.heure_debut
+        """, (id_utilisateur, date_debut, date_fin))
+        
+        return [(jour,(datetime.min + debut).time(),(datetime.min + fin).time(),projet) for jour, debut, fin, projet in curseur.fetchall()]
+
+    finally:
+        curseur.close()
+        connexion.close()
+        
 
 
 
