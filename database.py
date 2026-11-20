@@ -1,5 +1,6 @@
 import mysql.connector
 import hashlib
+import re
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -26,13 +27,13 @@ def chercher_list_employes():
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role
+        SELECT u.id_utilisateur, u.prenom, u.nom, r.description AS role, u.est_verrouille
             FROM UTILISATEUR u
             JOIN ROLE r ON u.id_role = r.id_role
             WHERE u.est_actif = TRUE
             ORDER BY u.nom, u.prenom
         """)
-        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, role, est_verouille)
     finally:
         curseur.close()
         connexion.close()
@@ -56,6 +57,11 @@ def chercher_list_gestionnaires():
 
 class ProjetExistantError(Exception):
     pass
+
+class CompteVerrouilleError(Exception):
+    pass
+
+MAX_ECHECS = 3
 
 def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debut, date_fin, liste_gestionnaires):
     connexion = ouvrir_connexion()
@@ -143,24 +149,77 @@ def verifier_connexion(courriel, mot_de_passe):
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT u.id_utilisateur, u.prenom, u.nom, r.code_role,u.est_actif
+            SELECT u.id_utilisateur, u.prenom, u.nom, r.code_role, u.est_actif,
+                   u.mot_de_passe_hash, u.nb_echecs_connexion, u.est_verrouille
             FROM UTILISATEUR u
             JOIN ROLE r ON u.id_role = r.id_role
-            WHERE u.courriel = %s AND u.mot_de_passe_hash = %s 
-        """, (courriel, mdp_hash))
-
+            WHERE u.courriel = %s
+        """, (courriel,))
         resultat = curseur.fetchone()
-        if resultat:
-            id_utilisateur, prenom, nom, code_role, est_actif = resultat
-            return {
-                "id_utilisateur": id_utilisateur,
-                "prenom": prenom,
-                "nom": nom,
-                "role": code_role,
-                "est_actif": est_actif
-            }
-        else:
-            return None  # Connexion échouée
+        if resultat is None:
+            return None   # courriel inconnu : même réponse qu'un mauvais mot de passe
+
+        id_utilisateur, prenom, nom, code_role, est_actif, hash_bd, nb_echecs, est_verrouille = resultat
+
+        if est_verrouille:
+            raise CompteVerrouilleError()
+
+        if hash_bd != mdp_hash:
+            nb_echecs += 1
+            verrouiller = nb_echecs >= MAX_ECHECS
+            curseur.execute("""
+                UPDATE UTILISATEUR SET nb_echecs_connexion = %s, est_verrouille = %s
+                WHERE id_utilisateur = %s
+            """, (nb_echecs, verrouiller, id_utilisateur))
+            connexion.commit()
+            if verrouiller:
+                raise CompteVerrouilleError()
+            return None
+
+        # Bon mot de passe : on remet le compteur à zéro
+        curseur.execute(
+            "UPDATE UTILISATEUR SET nb_echecs_connexion = 0 WHERE id_utilisateur = %s",
+            (id_utilisateur,),
+        )
+        connexion.commit()
+
+        return {
+            "id_utilisateur": id_utilisateur,
+            "prenom": prenom,
+            "nom": nom,
+            "role": code_role,
+            "est_actif": est_actif,
+        }
+    finally:
+        curseur.close()
+        connexion.close()
+
+def verifier_force_mdp(mdp):
+    if len(mdp) < 8:
+        raise ValueError("Votre mot de passe est trop court.")
+
+    if not re.search("[A-Za-z]", mdp):
+        raise ValueError("Votre mot de passe doit contenir au moins une lettre.")
+    
+    if not re.search("[0-9]", mdp):
+        raise ValueError("Votre mot de passe n'a pas de chiffre.")
+
+def reinitialiser_mot_de_passe(id_utilisateur, nouveau_mdp):
+    verifier_force_mdp(nouveau_mdp)
+    mdp_hash = hashlib.sha256(nouveau_mdp.encode()).hexdigest()
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            UPDATE UTILISATEUR
+            SET mot_de_passe_hash = %s, nb_echecs_connexion = 0, est_verrouille = FALSE
+            WHERE id_utilisateur = %s
+        """, (mdp_hash, id_utilisateur))
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
     finally:
         curseur.close()
         connexion.close()
@@ -173,6 +232,35 @@ def chercher_comptes_en_attente():
             SELECT id_utilisateur, prenom, nom, courriel FROM UTILISATEUR WHERE est_actif = FALSE
         """)
         return curseur.fetchall()   # (id_utilisateur, prenom, nom, courriel)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_comptes_verrouilles():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_utilisateur, prenom, nom, courriel FROM UTILISATEUR WHERE est_verrouille = TRUE
+        """)
+        return curseur.fetchall()   # (id_utilisateur, prenom, nom, courriel)
+    finally:
+        curseur.close()
+        connexion.close()
+
+def debloquer_compte(id_utilisateur):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            UPDATE UTILISATEUR SET est_verrouille = FALSE, nb_echecs_connexion = 0 WHERE id_utilisateur = %s
+        """, (id_utilisateur,))
+        connexion.commit()
+        return True
+    except Exception as e:
+        connexion.rollback()
+        print(f"Erreur lors du déblocage du compte : {e}")
+        return False
     finally:
         curseur.close()
         connexion.close()
@@ -447,6 +535,61 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
                 WHERE id_projet = %s
                 ORDER BY id_tache
             """, (id_projet,))
+        return curseur.fetchall()
+    finally:
+        curseur.close()
+        connexion.close()
+
+def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures):
+    """Enregistre une saisie d'heures et met à jour le total réel de la tâche (une seule transaction)."""
+    if heures <= 0:
+        raise ValueError("L'heure de fin doit être après l'heure de début.")
+
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        # La tâche doit être assignée à l'utilisateur et ne pas être terminée
+        curseur.execute("""
+            SELECT t.statut_tache FROM TACHE t
+            JOIN AFFECTATION a ON a.id_tache = t.id_tache
+            WHERE t.id_tache = %s AND a.id_utilisateur = %s
+        """, (id_tache, id_utilisateur))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Cette tâche ne vous est pas assignée.")
+        if ligne[0] == "TERMINEE":
+            raise ValueError("Impossible de saisir des heures sur une tâche terminée.")
+
+        curseur.execute("""
+            INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures))
+        curseur.execute(
+            "UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s",
+            (heures, id_tache),
+        )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+
+def chercher_saisies_semaine(id_utilisateur, lundi, dimanche):
+    """Saisies de la semaine : (date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet)."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom
+            FROM SAISIE_TEMPS s
+            JOIN TACHE  t ON t.id_tache  = s.id_tache
+            JOIN PROJET p ON p.id_projet = t.id_projet
+            WHERE s.id_utilisateur = %s AND s.date_saisie BETWEEN %s AND %s
+            ORDER BY s.date_saisie, s.heure_debut
+        """, (id_utilisateur, lundi, dimanche))
         return curseur.fetchall()
     finally:
         curseur.close()

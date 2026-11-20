@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget, QLineEdit, QGridLayout, QMessageBox
 from PyQt6.QtCore import Qt
-from database import verifier_connexion
+from database import verifier_connexion, CompteVerrouilleError
 
 from windowCreationCompte import WindowCreationCompte
 from windowPrincipal import WindowPrincipal
@@ -54,8 +54,13 @@ class WindowConnexion(QWidget):
      if not courriel or not mdp:
          QMessageBox.warning(self, "Erreur", "Veuillez entrer votre courriel et votre mot de passe.")
          return
-
-     utilisateur = verifier_connexion(courriel, mdp)
+     try:
+         utilisateur = verifier_connexion(courriel, mdp)
+     except CompteVerrouilleError:
+         QMessageBox.warning(self, "Compte verrouillé",
+             "Ce compte est verrouillé après 3 tentatives échouées.\n"
+             "Contactez l'administrateur pour le débloquer.")
+         return
 
      if utilisateur is None:
          QMessageBox.critical(self, "Erreur", "Courriel ou mot de passe incorrect.")

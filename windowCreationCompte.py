@@ -9,12 +9,15 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QMessageBox,
 )
+import re
 from PyQt6.QtCore import Qt
 import sys
 import hashlib
 
-from database import ouvrir_connexion
+from database import ouvrir_connexion, verifier_force_mdp
 import mysql.connector
+
+FORMAT_COURRIEL = r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"
 
 class WindowCreationCompte(QWidget):
     def __init__(self):
@@ -62,8 +65,8 @@ class WindowCreationCompte(QWidget):
 
     def creer(self):
         nom = self.nomEdit.text()
-        prenom = self.prenomEdit.text()
-        courriel = self.courrielEdit.text()
+        prenom = self.prenomEdit.text() 
+        courriel = self.courrielEdit.text().strip()
         mot_de_passe = self.motDePasseEdit.text()
         conf_mot_de_passe = self.motDePasseEdit2.text()
 
@@ -71,8 +74,18 @@ class WindowCreationCompte(QWidget):
             QMessageBox.warning(self, "Erreur", "Veuillez remplir tous les champs.")
             return
 
+        if not re.fullmatch(FORMAT_COURRIEL,courriel):
+            QMessageBox.warning(self, "Erreur", "Le courriel doit avoir le format nom@domaine.com")
+            return            
+
         if mot_de_passe != conf_mot_de_passe:
             QMessageBox.warning(self, "Erreur", "Les mots de passe ne correspondent pas.")
+            return
+
+        try:
+            verifier_force_mdp(mot_de_passe)
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
             return
 
         mdp_hash = hashlib.sha256(mot_de_passe.encode()).hexdigest()
