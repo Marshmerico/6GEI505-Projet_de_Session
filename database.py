@@ -541,7 +541,7 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
         connexion.close()
 
 def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures):
-    """Enregistre une saisie d'heures et met à jour le total réel de la tâche (une seule transaction)."""
+    """Enregistre une saisie d'heures. Les heures réelles de la tâche sont ajoutées à l'approbation."""
     if heures <= 0:
         raise ValueError("L'heure de fin doit être après l'heure de début.")
 
@@ -564,10 +564,6 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
             INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures))
-        curseur.execute(
-            "UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s",
-            (heures, id_tache),
-        )
         connexion.commit()
     except Exception:
         connexion.rollback()
@@ -578,12 +574,12 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
 
 
 def chercher_saisies_semaine(id_utilisateur, lundi, dimanche):
-    """Saisies de la semaine : (date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet)."""
+    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve)."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom
+            SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve
             FROM SAISIE_TEMPS s
             JOIN TACHE  t ON t.id_tache  = s.id_tache
             JOIN PROJET p ON p.id_projet = t.id_projet
@@ -764,6 +760,45 @@ def modifier_tache_assignee(id_createur, est_admin, id_tache, titre, description
     except Exception:
         connexion.rollback()
         raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+
+def approuver_saisie(id_saisie):
+    """Approuve une saisie et ajoute ses heures aux heures réelles de la tâche (Simon, #39)."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("UPDATE SAISIE_TEMPS SET approuve = TRUE WHERE id_saisie = %s AND approuve = FALSE", (id_saisie,))
+        modifie = curseur.rowcount == 1
+        if modifie:
+            curseur.execute("""
+            UPDATE TACHE t
+            JOIN SAISIE_TEMPS s ON s.id_tache = t.id_tache
+            SET t.heures_totales = t.heures_totales + s.heures
+            WHERE s.id_saisie = %s
+            """, (id_saisie,))
+        connexion.commit()
+        return modifie
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_statuts_approbation():
+    """{id_utilisateur: (nombre de saisies, nombre en attente d'approbation)} (Simon, #39)."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+        SELECT id_utilisateur, COUNT(*), SUM(approuve = FALSE)
+        FROM SAISIE_TEMPS
+        GROUP BY id_utilisateur
+        """)
+        return {id_u: (int(total), int(attente)) for id_u, total, attente in curseur.fetchall()}
     finally:
         curseur.close()
         connexion.close()

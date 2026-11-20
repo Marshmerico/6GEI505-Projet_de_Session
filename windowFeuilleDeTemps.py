@@ -15,11 +15,13 @@ from PyQt6.QtWidgets import (
     QDateEdit,
     QComboBox,
     QMessageBox,
+    QListWidget,
+    QListWidgetItem,
 )
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_projets_employe, chercher_taches_employe, ajouter_saisie_temps, chercher_saisies_semaine
+from database import chercher_projets_employe, chercher_taches_employe, ajouter_saisie_temps, chercher_saisies_semaine, approuver_saisie
 
 
 def formater_heure(valeur):
@@ -34,6 +36,7 @@ class WindowFeuilleDeTemps(QMainWindow):
     def __init__(self, vueRole=False, role=None, id_utilisateur=None):
         super().__init__()
         self.id_utilisateur = id_utilisateur
+        self.vueRole = vueRole
 
         if vueRole:
             self.setWindowTitle("Feuille de temps (Gestionnaire)")
@@ -59,12 +62,12 @@ class WindowFeuilleDeTemps(QMainWindow):
         if vueRole:
             donnerEmploye = QFormLayout()
             donnerEmploye.setContentsMargins(90, 0, 90, 0)
-            projetComboBox = QLabel("<Projets de l'employé>")
+            self.label_projets = QLabel("<Projets de l'employé>")
 
             self.label_nom = QLabel("<Nom>")
             
             donnerEmploye.addRow("Nom :", self.label_nom)
-            donnerEmploye.addRow("Projets :", projetComboBox)
+            donnerEmploye.addRow("Projets :", self.label_projets)
             disposition.addLayout(donnerEmploye)
 
         
@@ -111,7 +114,9 @@ class WindowFeuilleDeTemps(QMainWindow):
 
         if vueRole:
             if role in (Role.Gestionnaire, Role.Admin):
-                rangeeDuBas.addWidget(QPushButton("Approuver"))
+                boutonApprouver = QPushButton("Approuver")
+                boutonApprouver.clicked.connect(self.ouvrirMenuApprobation)
+                rangeeDuBas.addWidget(boutonApprouver)
         else:
             boutonAjouter = QPushButton("Ajouter")
             boutonAjouter.clicked.connect(self.ajouterHeure)
@@ -138,13 +143,26 @@ class WindowFeuilleDeTemps(QMainWindow):
             except Exception as e:
                 print(f"Impossible de charger les saisies : {e}")   # ex. table SAISIE_TEMPS absente
                 saisies = []
-            for jour, debut, fin, heures, titre, projet in saisies:
-                texte = f"{formater_heure(debut)} - {formater_heure(fin)}\n{titre} ({projet})"
-                saisies_par_jour.setdefault(jour, []).append(texte)
+            for id_saisie, jour, debut, fin, heures, titre, projet, approuve in saisies:
+                saisies_par_jour.setdefault(jour, []).append((debut, fin, titre, projet, approuve))
 
         for i in range(7):
             jour = self.start_of_week + timedelta(days=i)
-            self.tableau.setItem(0, i, QTableWidgetItem("\n\n".join(saisies_par_jour.get(jour, []))))
+            saisies = saisies_par_jour.get(jour, [])
+            if self.vueRole:
+                # Vue du gestionnaire : vert = approuvée, rouge = en attente (Simon, #38)
+                lignes = []
+                for debut, fin, titre, projet, approuve in saisies:
+                    couleur = "#008000" if approuve else "#FF0000"
+                    lignes.append(f"<span style='color: {couleur}'>{formater_heure(debut)} - {formater_heure(fin)}<br>{titre} ({projet})</span>")
+                etiquette = QLabel("<br><br>".join(lignes))
+                etiquette.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+                etiquette.setWordWrap(True)
+                self.tableau.setCellWidget(0, i, etiquette)
+            else:
+                textes = [f"{formater_heure(debut)} - {formater_heure(fin)}\n{titre} ({projet})"
+                          for debut, fin, titre, projet, approuve in saisies]
+                self.tableau.setItem(0, i, QTableWidgetItem("\n\n".join(textes)))
             
     def ajouterHeure(self):
         if not chercher_projets_employe(self.id_utilisateur):
@@ -222,8 +240,66 @@ class WindowFeuilleDeTemps(QMainWindow):
             self.start_of_week = jour - timedelta(days=jour.weekday())
             self.afficherSemaine()
 
-    def afficher_employe(self, employe):
+    def afficher_employe(self, employe, id_employe):
+        self.id_utilisateur = id_employe
         self.label_nom.setText(employe)
+        projets = [nom for _id_projet, nom in chercher_projets_employe(id_employe)]
+        self.label_projets.setText(", ".join(projets) if projets else "Aucun projet")
+        self.afficherSemaine()
+
+    def remplirListeSaisies(self, liste):
+        liste.clear()
+        fin_semaine = self.start_of_week + timedelta(days=6)
+        for id_saisie, jour, debut, fin, heures, titre, projet, approuve in chercher_saisies_semaine(
+                self.id_utilisateur, self.start_of_week, fin_semaine):
+            texte = f"{jour.strftime('%d/%m')} {formater_heure(debut)} - {formater_heure(fin)}  {titre} ({projet})"
+            item = QListWidgetItem(texte)
+            item.setData(Qt.ItemDataRole.UserRole, id_saisie)
+            if approuve:
+                item.setText(texte + "   * Approuvé")
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(Qt.CheckState.Checked)
+            else:
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(Qt.CheckState.Unchecked)
+            liste.addItem(item)
+
+    def ouvrirMenuApprobation(self):
+        if self.id_utilisateur is None:
+            QMessageBox.warning(self, "Erreur", "Veuillez sélectionner un employé")
+            return
+
+        fenetre = QDialog(self)
+        fenetre.setWindowTitle(f"Approbation des heures : {self.label_nom.text()}")
+        fenetre.resize(700, 450)
+        disposition = QVBoxLayout(fenetre)
+        liste = QListWidget()
+        disposition.addWidget(liste)
+        self.remplirListeSaisies(liste)
+
+        def approuver():
+            nb = 0
+            for i in range(liste.count()):
+                item = liste.item(i)
+                if bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable) and item.checkState() == Qt.CheckState.Checked:
+                    if approuver_saisie(item.data(Qt.ItemDataRole.UserRole)):
+                        nb += 1
+            if nb == 0:
+                QMessageBox.information(fenetre, "Approbation", "Veuillez cocher au moins un élément")
+            self.remplirListeSaisies(liste)
+            self.afficherSemaine()
+
+        boutonApprouver = QPushButton("Approuver la sélection")
+        boutonApprouver.clicked.connect(approuver)
+
+        boutonFermer = QPushButton("Fermer")
+        boutonFermer.clicked.connect(fenetre.accept)
+
+        boutons = QHBoxLayout()
+        boutons.addWidget(boutonApprouver)
+        boutons.addWidget(boutonFermer)
+        disposition.addLayout(boutons)
+        fenetre.exec()
 
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
