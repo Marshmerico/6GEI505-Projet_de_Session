@@ -1,9 +1,9 @@
-from PyQt6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit, QMessageBox
+from PyQt6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QLineEdit, QInputDialog, QMessageBox
 from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
-from database import chercher_list_projets, chercher_projets_employe, supprimer_projet
+from database import chercher_list_projets, chercher_projets_employe, supprimer_projet, creer_modele_depuis_projet, ProjetExistantError
 
 class WindowListProjets(QWidget):
     projet_selectionne = pyqtSignal(int)
@@ -49,15 +49,20 @@ class WindowListProjets(QWidget):
         self.btn_modifier.clicked.connect(self.open_modification_projet)
         self.btn_supprimer = QPushButton("Supprimer le projet")
         self.btn_supprimer.clicked.connect(self.supprimer_projet_selectionne)
-
+        self.btn_modele = QPushButton("Enregistrer comme modèle")
+        self.btn_modele.clicked.connect(self.enregistrer_modele)
+        
         self.btn_modifier.setVisible(role != Role.Employé)
         self.btn_supprimer.setVisible(role != Role.Employé)
+        self.btn_modele.setVisible(role != Role.Employé)
+        self.btn_modele.setStyleSheet("max-width: 220px;")
 
         ligne_boutons = QHBoxLayout()
         ligne_boutons.addStretch()
         ligne_boutons.addWidget(self.btn_new_projet)
         ligne_boutons.addWidget(self.btn_modifier)
         ligne_boutons.addWidget(self.btn_supprimer)
+        ligne_boutons.addWidget(self.btn_modele)
         ligne_boutons.addStretch()
 
         layout_principal.addWidget(label_titre)
@@ -147,3 +152,40 @@ class WindowListProjets(QWidget):
 
         self.charger_projets()
         QMessageBox.information(self, "Succès", "Le projet a été supprimé.")
+
+
+    def enregistrer_modele(self):
+        if self.role == Role.Employé:
+            return
+
+        item = self.liste_projets.currentItem()
+        if item is None or not item.isSelected():
+            QMessageBox.warning(self, "Modèle", "Sélectionnez un projet.")
+            return
+
+        nom, ok = QInputDialog.getText(
+            self,
+            "Enregistrer comme modèle",
+            "Nom du modèle :",
+            QLineEdit.EchoMode.Normal,
+            f"Modèle - {item.text()}",
+        )
+        nom = nom.strip()
+        if not ok or not nom:
+            return
+
+        id_projet = item.data(Qt.ItemDataRole.UserRole)
+
+        try:
+            creer_modele_depuis_projet(id_projet, nom)
+        except ProjetExistantError:
+            QMessageBox.warning(self, "Erreur", "Un projet ou un modèle porte déjà ce nom.")
+            return
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
+            return
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur", str(e))
+            return
+
+        QMessageBox.information(self, "Succès", f"Le modèle « {nom} » a été créé.")
