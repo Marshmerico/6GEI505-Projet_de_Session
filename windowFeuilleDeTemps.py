@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_projets_employe, chercher_taches_employe, ajouter_saisie_temps, chercher_saisies_semaine, approuver_saisie
+from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, approuver_saisie
 
 
 def formater_heure(valeur):
@@ -33,10 +33,12 @@ def formater_heure(valeur):
 
 
 class WindowFeuilleDeTemps(QMainWindow):
-    def __init__(self, vueRole=False, role=None, id_utilisateur=None):
+    def __init__(self, vueRole=False, role=None, id_utilisateur=None, id_approbateur=None):
         super().__init__()
-        self.id_utilisateur = id_utilisateur
+        self.id_utilisateur = id_utilisateur     # l'employé dont on affiche la feuille
         self.vueRole = vueRole
+        self.role = role
+        self.id_approbateur = id_approbateur     # le gestionnaire (ou l'admin) connecté, en vue d'approbation
 
         if vueRole:
             self.setWindowTitle("Feuille de temps (Gestionnaire)")
@@ -139,7 +141,8 @@ class WindowFeuilleDeTemps(QMainWindow):
         saisies_par_jour = {}
         if self.id_utilisateur is not None:
             try:
-                saisies = chercher_saisies_semaine(self.id_utilisateur, self.start_of_week, end_of_week)
+                saisies = chercher_saisies_semaine(self.id_utilisateur, self.start_of_week, end_of_week,
+                                                   self.filtre_gestionnaire())
             except Exception as e:
                 print(f"Impossible de charger les saisies : {e}")   # ex. table SAISIE_TEMPS absente
                 saisies = []
@@ -195,9 +198,9 @@ class WindowFeuilleDeTemps(QMainWindow):
 
         def remplir_taches():
             enterTache.clear()
-            for id_tache, titre, statut in chercher_taches_employe(self.id_utilisateur, enterProjet.currentData()):
-                if statut != "TERMINEE":          # pas de saisie sur une tâche terminée
-                    enterTache.addItem(titre, id_tache)
+            # toutes les tâches assignées, sous-tâches comprises, sauf les terminées
+            for id_tache, titre in chercher_taches_saisissables(self.id_utilisateur, enterProjet.currentData()):
+                enterTache.addItem(titre, id_tache)
 
         enterProjet.currentIndexChanged.connect(remplir_taches)
         remplir_taches()
@@ -247,11 +250,17 @@ class WindowFeuilleDeTemps(QMainWindow):
         self.label_projets.setText(", ".join(projets) if projets else "Aucun projet")
         self.afficherSemaine()
 
+    def filtre_gestionnaire(self):
+        """En vue d'approbation, un gestionnaire ne voit que les heures saisies sur SES projets."""
+        if self.vueRole and self.role == Role.Gestionnaire:
+            return self.id_approbateur
+        return None
+
     def remplirListeSaisies(self, liste):
         liste.clear()
         fin_semaine = self.start_of_week + timedelta(days=6)
         for id_saisie, jour, debut, fin, heures, titre, projet, approuve in chercher_saisies_semaine(
-                self.id_utilisateur, self.start_of_week, fin_semaine):
+                self.id_utilisateur, self.start_of_week, fin_semaine, self.filtre_gestionnaire()):
             texte = f"{jour.strftime('%d/%m')} {formater_heure(debut)} - {formater_heure(fin)}  {titre} ({projet})"
             item = QListWidgetItem(texte)
             item.setData(Qt.ItemDataRole.UserRole, id_saisie)
@@ -282,8 +291,12 @@ class WindowFeuilleDeTemps(QMainWindow):
             for i in range(liste.count()):
                 item = liste.item(i)
                 if bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable) and item.checkState() == Qt.CheckState.Checked:
-                    if approuver_saisie(item.data(Qt.ItemDataRole.UserRole)):
-                        nb += 1
+                    try:
+                        if approuver_saisie(item.data(Qt.ItemDataRole.UserRole), self.id_approbateur,
+                                            self.role == Role.Admin):
+                            nb += 1
+                    except ValueError as e:
+                        QMessageBox.warning(fenetre, "Approbation", str(e))
             if nb == 0:
                 QMessageBox.information(fenetre, "Approbation", "Veuillez cocher au moins un élément")
             self.remplirListeSaisies(liste)

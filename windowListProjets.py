@@ -83,7 +83,7 @@ class WindowListProjets(QWidget):
         self.projet_selectionne.emit(id_projet)
 
     def open_creation_projet(self):
-        self.fenetre_creation_projet = WindowCreationProjet()
+        self.fenetre_creation_projet = WindowCreationProjet(id_utilisateur=self.id_utilisateur, role=self.role)
         self.fenetre_creation_projet.projet_cree.connect(self.charger_projets)
         self.fenetre_creation_projet.show()
 
@@ -118,7 +118,7 @@ class WindowListProjets(QWidget):
 
         id_projet = item.data(Qt.ItemDataRole.UserRole)
 
-        self.fenetre_modification_projet = WindowCreationProjet(id_projet)
+        self.fenetre_modification_projet = WindowCreationProjet(id_projet, self.id_utilisateur, self.role)
         self.fenetre_modification_projet.projet_cree.connect(self.charger_projets)
         self.fenetre_modification_projet.show()
 
@@ -145,7 +145,10 @@ class WindowListProjets(QWidget):
         id_projet = item.data(Qt.ItemDataRole.UserRole)
 
         try:
-            supprimer_projet(id_projet)
+            supprimer_projet(id_projet, self.id_utilisateur, self.role == Role.Admin)
+        except ValueError as erreur:
+            QMessageBox.warning(self, "Suppression impossible", str(erreur))
+            return
         except Exception as erreur:
             QMessageBox.critical(self, "Erreur", str(erreur))
             return

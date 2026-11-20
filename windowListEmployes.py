@@ -74,7 +74,8 @@ class WindowListEmployes(QWidget):
         else:
             self.tous_les_employes = []
 
-        self.statuts = chercher_statuts_approbation()
+        # Pastilles : un gestionnaire ne compte que les heures saisies sur ses projets
+        self.statuts = chercher_statuts_approbation(self.id_utilisateur if self.role == Role.Gestionnaire else None)
         self.filter_employes(self.textbox_recherche.text())
         
     def afficher_tableau(self, employes):
@@ -183,6 +184,10 @@ class WindowListEmployes(QWidget):
         item = self.liste_employes.item(ligne, 1)
         id_utilisateur = item.data(Qt.ItemDataRole.UserRole)
         nom = f"{item.text()} {self.liste_employes.item(ligne, 2).text()}"
+
+        if id_utilisateur == self.id_utilisateur:
+            QMessageBox.warning(self, "Suppression impossible", "Vous ne pouvez pas supprimer votre propre compte.")
+            return
 
         confirmation = QMessageBox.question(self,"Supprimer le compte",f"Supprimer définitivement le compte de {nom} ?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,

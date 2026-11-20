@@ -13,16 +13,19 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
+from role import Role
 from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError, chercher_projet, modifier_projet
 
 
 
 class WindowCreationProjet(QWidget):
     projet_cree = pyqtSignal()
-    def __init__(self, id_projet = None):
+    def __init__(self, id_projet = None, id_utilisateur = None, role = None):
         super().__init__()
 
         self.id_projet = id_projet
+        self.id_utilisateur = id_utilisateur
+        self.role = role
         self.setWindowTitle("Création d'un projet")
         self.setFixedSize(400, 500)
 
@@ -193,6 +196,11 @@ class WindowCreationProjet(QWidget):
             if employe is not None and employe not in gestionnaires_choisis:
                 gestionnaires_choisis.append(employe)
 
+        # Un gestionnaire qui crée un projet en devient automatiquement gestionnaire (énoncé 2.2)
+        if self.id_projet is None and self.role == Role.Gestionnaire:
+            if all(g[0] != self.id_utilisateur for g in gestionnaires_choisis):
+                gestionnaires_choisis.append((self.id_utilisateur,))
+
         if not gestionnaires_choisis:
             QMessageBox.warning(self, "Erreur", "Veuillez choisir au moins un gestionnaire.")
             return
@@ -208,10 +216,14 @@ class WindowCreationProjet(QWidget):
                 modifier_projet(
                     self.id_projet, nom, description,
                     date_debut.toPyDate(), date_fin.toPyDate(),
-                    gestionnaires_choisis
+                    gestionnaires_choisis,
+                    self.id_utilisateur, self.role == Role.Admin
                 )
         except ProjetExistantError:
             QMessageBox.warning(self, "Erreur", f"Un projet nommé '{nom}' existe déjà.")
+            return
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
             return
         except Exception as e:
             QMessageBox.critical(self, "Erreur base de données", str(e))

@@ -46,7 +46,7 @@ class WindowPrincipal(QWidget):
         self.page_accueil = WindowListProjets(role, id_utilisateur)
         self.page_list_employe = WindowListEmployes(role, id_utilisateur)
         self.page_feuille_de_temps = WindowFeuilleDeTemps(id_utilisateur=id_utilisateur)
-        self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
+        self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role, id_approbateur=id_utilisateur)
         self.page_projet = WindowProjet(role, id_utilisateur)
         self.page_comptes = WindowComptesEnAttente()
    

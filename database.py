@@ -112,6 +112,25 @@ def inserer_projer_avec_gestionnaires(nom, description_projet, modele, date_debu
         curseur.close()
         connexion.close()
 
+def verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet):
+    """Lève une ValueError si l'utilisateur ne gère pas ce projet (l'admin a tous les droits)."""
+    if est_admin:
+        return
+    curseur.execute("""
+        SELECT 1 FROM PROJET_GESTIONNAIRE
+        WHERE id_projet = %s AND id_utilisateur = %s
+    """, (id_projet, id_utilisateur))
+    if curseur.fetchone() is None:
+        raise ValueError("Seul un gestionnaire de ce projet peut faire cette action.")
+
+def verifier_droit_tache(curseur, id_utilisateur, est_admin, id_tache):
+    """Même vérification, à partir d'une tâche : on retrouve d'abord son projet."""
+    curseur.execute("SELECT id_projet FROM TACHE WHERE id_tache = %s", (id_tache,))
+    ligne = curseur.fetchone()
+    if ligne is None:
+        raise ValueError("Tâche introuvable.")
+    verifier_droit_projet(curseur, id_utilisateur, est_admin, ligne[0])
+
 def chercher_list_projets():
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -344,15 +363,28 @@ def chercher_taches_employe(id_employe, id_projet, id_tache_parente=None):
     curseur = connexion.cursor()
 
     try:
+        # L'employé voit ses tâches ET les tâches parentes qui y mènent :
+        # sinon une sous-tâche assignée sous une tâche non assignée serait introuvable.
         requete = """
+            WITH RECURSIVE visibles AS (
+                -- 1) les taches assignees a cet employe dans ce projet
+                SELECT t.id_tache, t.id_tache_parente
+                FROM TACHE t
+                JOIN AFFECTATION a ON a.id_tache = t.id_tache
+                WHERE a.id_utilisateur = %s AND t.id_projet = %s
+                UNION
+                -- 2) puis, a chaque tour, la tache parente des taches deja trouvees
+                SELECT p.id_tache, p.id_tache_parente
+                FROM TACHE p
+                JOIN visibles v ON v.id_tache_parente = p.id_tache
+            )
             SELECT t.id_tache, t.titre, t.statut_tache,
                 EXISTS (
-                    SELECT 1 FROM TACHE s WHERE s.id_tache_parente = t.id_tache
+                    SELECT 1 FROM visibles s WHERE s.id_tache_parente = t.id_tache
                 ) AS a_sous_tache,
                 t.heures_prevues, t.heures_totales, t.date_debut, t.date_fin
-            FROM AFFECTATION a
-            JOIN TACHE t ON t.id_tache = a.id_tache
-            WHERE a.id_utilisateur = %s AND t.id_projet = %s
+            FROM TACHE t
+            WHERE t.id_tache IN (SELECT id_tache FROM visibles)
         """
         params = [id_employe, id_projet]
         if id_tache_parente is None:
@@ -364,6 +396,26 @@ def chercher_taches_employe(id_employe, id_projet, id_tache_parente=None):
         curseur.execute(requete, params)
         return curseur.fetchall()
 
+    finally:
+        curseur.close()
+        connexion.close()
+
+def chercher_taches_saisissables(id_employe, id_projet):
+    """Tâches assignées à l'employé dans un projet, à tous les niveaux, sauf les tâches terminées.
+    Pour la feuille de temps : (id_tache, titre) ; une sous-tâche est préfixée par sa tâche parente."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT t.id_tache,
+                   IF(parent.titre IS NULL, t.titre, CONCAT(parent.titre, ' > ', t.titre))
+            FROM AFFECTATION a
+            JOIN TACHE t ON t.id_tache = a.id_tache
+            LEFT JOIN TACHE parent ON parent.id_tache = t.id_tache_parente
+            WHERE a.id_utilisateur = %s AND t.id_projet = %s AND t.statut_tache <> 'TERMINEE'
+            ORDER BY t.id_tache
+        """, (id_employe, id_projet))
+        return curseur.fetchall()   # (id_tache, titre)
     finally:
         curseur.close()
         connexion.close()
@@ -450,12 +502,13 @@ def chercher_taches_projet(id_projet, id_tache_parente=None):
         curseur.close()
         connexion.close()
 
-def modifier_statut_tache(id_tache, statut):
+def modifier_statut_tache(id_tache, statut, id_utilisateur, est_admin):
     if statut not in ("EN_ATTENTE", "ACTIVE", "REVISION", "TERMINEE"):
         raise ValueError(f"Statut invalide : {statut}")
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
+        verifier_droit_tache(curseur, id_utilisateur, est_admin, id_tache)
         curseur.execute(
             "UPDATE TACHE SET statut_tache = %s WHERE id_tache = %s",
             (statut, id_tache),
@@ -539,12 +592,23 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
     try:
         if id_employe is not None:
             curseur.execute("""
-                SELECT t.id_tache, t.id_tache_parente, t.titre, t.statut_tache, t.heures_prevues, t.heures_totales, t.date_debut, t.date_fin
+            WITH RECURSIVE visibles AS (
+                -- 1) les taches assignees a cet employe dans ce projet
+                SELECT t.id_tache, t.id_tache_parente
                 FROM TACHE t
                 JOIN AFFECTATION a ON a.id_tache = t.id_tache
-                WHERE t.id_projet = %s AND a.id_utilisateur = %s
+                WHERE a.id_utilisateur = %s AND t.id_projet = %s
+                UNION
+                -- 2) puis, a chaque tour, la tache parente des taches deja trouvees
+                SELECT p.id_tache, p.id_tache_parente
+                FROM TACHE p
+                JOIN visibles v ON v.id_tache_parente = p.id_tache
+            )
+                SELECT t.id_tache, t.id_tache_parente, t.titre, t.statut_tache, t.heures_prevues, t.heures_totales, t.date_debut, t.date_fin
+                FROM TACHE t
+                WHERE t.id_tache IN (SELECT id_tache FROM visibles)
                 ORDER BY t.id_tache
-            """, (id_projet, id_employe))
+            """, (id_employe, id_projet))
         else:
             curseur.execute("""
                 SELECT id_tache, id_tache_parente, titre, statut_tache, heures_prevues, heures_totales, date_debut, date_fin
@@ -590,19 +654,25 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
         connexion.close()
 
 
-def chercher_saisies_semaine(id_utilisateur, lundi, dimanche):
-    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve)."""
+def chercher_saisies_semaine(id_utilisateur, lundi, dimanche, id_gestionnaire=None):
+    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve).
+    Avec id_gestionnaire : seulement les saisies sur les projets de ce gestionnaire."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("""
+        requete = """
             SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve
             FROM SAISIE_TEMPS s
             JOIN TACHE  t ON t.id_tache  = s.id_tache
             JOIN PROJET p ON p.id_projet = t.id_projet
             WHERE s.id_utilisateur = %s AND s.date_saisie BETWEEN %s AND %s
-            ORDER BY s.date_saisie, s.heure_debut
-        """, (id_utilisateur, lundi, dimanche))
+        """
+        params = [id_utilisateur, lundi, dimanche]
+        if id_gestionnaire is not None:
+            requete += " AND p.id_projet IN (SELECT id_projet FROM PROJET_GESTIONNAIRE WHERE id_utilisateur = %s)"
+            params.append(id_gestionnaire)
+        requete += " ORDER BY s.date_saisie, s.heure_debut"
+        curseur.execute(requete, params)
         return curseur.fetchall()
     finally:
         curseur.close()
@@ -622,7 +692,30 @@ def chercher_commentaires_tache(id_tache):
         curseur.close()
         connexion.close()
 
-def enregistrer_commentaires_tache(id_tache, texte):
+def peut_commenter_tache(id_tache, id_utilisateur, est_admin):
+    """Admin, gestionnaire du projet de la tâche ou employé assigné à la tâche (US-14)."""
+    if est_admin:
+        return True
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT 1 FROM TACHE t
+            WHERE t.id_tache = %s AND (
+                EXISTS (SELECT 1 FROM PROJET_GESTIONNAIRE pg
+                        WHERE pg.id_projet = t.id_projet AND pg.id_utilisateur = %s)
+                OR EXISTS (SELECT 1 FROM AFFECTATION a
+                           WHERE a.id_tache = t.id_tache AND a.id_utilisateur = %s)
+            )
+        """, (id_tache, id_utilisateur, id_utilisateur))
+        return curseur.fetchone() is not None
+    finally:
+        curseur.close()
+        connexion.close()
+
+def enregistrer_commentaires_tache(id_tache, texte, id_utilisateur, est_admin):
+    if not peut_commenter_tache(id_tache, id_utilisateur, est_admin):
+        raise ValueError("Vous ne pouvez pas commenter cette tâche.")
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
@@ -638,10 +731,11 @@ def enregistrer_commentaires_tache(id_tache, texte):
         curseur.close()
         connexion.close()
 
-def supprimer_tache_et_sous_tache(id_tache):
+def supprimer_tache_et_sous_tache(id_tache, id_utilisateur, est_admin):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
+        verifier_droit_tache(curseur, id_utilisateur, est_admin, id_tache)
         ids_a_supprimer = []
         a_explorer = [id_tache]
 
@@ -782,11 +876,18 @@ def modifier_tache_assignee(id_createur, est_admin, id_tache, titre, description
         connexion.close()
 
 
-def approuver_saisie(id_saisie):
+def approuver_saisie(id_saisie, id_approbateur, est_admin):
     """Approuve une saisie et ajoute ses heures aux heures réelles de la tâche (Simon, #39)."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
+        # Seul le gestionnaire du projet de la tâche (ou l'admin) peut approuver
+        curseur.execute("SELECT id_tache FROM SAISIE_TEMPS WHERE id_saisie = %s", (id_saisie,))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Saisie introuvable.")
+        verifier_droit_tache(curseur, id_approbateur, est_admin, ligne[0])
+
         curseur.execute("UPDATE SAISIE_TEMPS SET approuve = TRUE WHERE id_saisie = %s AND approuve = FALSE", (id_saisie,))
         modifie = curseur.rowcount == 1
         if modifie:
@@ -805,16 +906,23 @@ def approuver_saisie(id_saisie):
         curseur.close()
         connexion.close()
 
-def chercher_statuts_approbation():
-    """{id_utilisateur: (nombre de saisies, nombre en attente d'approbation)} (Simon, #39)."""
+def chercher_statuts_approbation(id_gestionnaire=None):
+    """{id_utilisateur: (nombre de saisies, nombre en attente d'approbation)} (Simon, #39).
+    Avec id_gestionnaire : seulement les saisies sur les projets de ce gestionnaire."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("""
-        SELECT id_utilisateur, COUNT(*), SUM(approuve = FALSE)
-        FROM SAISIE_TEMPS
-        GROUP BY id_utilisateur
-        """)
+        requete = """
+        SELECT s.id_utilisateur, COUNT(*), SUM(s.approuve = FALSE)
+        FROM SAISIE_TEMPS s
+        JOIN TACHE t ON t.id_tache = s.id_tache
+        """
+        params = []
+        if id_gestionnaire is not None:
+            requete += " WHERE t.id_projet IN (SELECT id_projet FROM PROJET_GESTIONNAIRE WHERE id_utilisateur = %s)"
+            params.append(id_gestionnaire)
+        requete += " GROUP BY s.id_utilisateur"
+        curseur.execute(requete, params)
         return {id_u: (int(total), int(attente)) for id_u, total, attente in curseur.fetchall()}
     finally:
         curseur.close()
@@ -861,7 +969,7 @@ def chercher_employes_gestionnaire(id_gestionnaire):
         curseur.close()
         connexion.close()
 
-def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires):
+def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires, id_utilisateur, est_admin):
     nom = nom.strip()
 
     if not nom or not description.strip():
@@ -881,6 +989,7 @@ def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gest
         )
         if curseur.fetchone() is None:
             raise ValueError("Projet introuvable.")
+        verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet)
 
         curseur.execute("""
             UPDATE PROJET
@@ -914,11 +1023,13 @@ def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gest
         curseur.close()
         connexion.close()
 
-def supprimer_projet(id_projet):
+def supprimer_projet(id_projet, id_utilisateur, est_admin):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
 
     try:
+        verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet)
+
         #enelver les liens
         curseur.execute("""
             UPDATE TACHE

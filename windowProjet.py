@@ -329,7 +329,7 @@ class WindowProjet(QWidget):
 
     def changer_statut(self, id_tache, statut):
         try:
-            modifier_statut_tache(id_tache, statut)
+            modifier_statut_tache(id_tache, statut, self.id_utilisateur, self.role == Role.Admin)
             self.charger_taches()
         except Exception as e:
             QMessageBox.critical(self, "Erreur", f"Le statut n'a pas pu être enregistré :\n{e}")
@@ -384,7 +384,8 @@ class WindowProjet(QWidget):
     def ouvrir_commentaires(self):
         if self.id_tache_selectionnee is None:
             return
-        dialog = DialogCommentaire(self.id_tache_selectionnee, self.info_nom.text(), parent=self,)
+        dialog = DialogCommentaire(self.id_tache_selectionnee, self.info_nom.text(),
+                                   self.id_utilisateur, self.role == Role.Admin, parent=self)
         dialog.exec()
 
     def supprimer_tache(self):
@@ -411,7 +412,7 @@ class WindowProjet(QWidget):
             return
 
         try:
-            supprimer_tache_et_sous_tache(self.id_tache_selectionnee)
+            supprimer_tache_et_sous_tache(self.id_tache_selectionnee, self.id_utilisateur, self.role == Role.Admin)
         except Exception as e:
             QMessageBox.critical(self, "Erreur", f"Impossible de supprimer la tâche :\n{e}")
             return
