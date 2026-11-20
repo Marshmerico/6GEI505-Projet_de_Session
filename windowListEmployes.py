@@ -2,16 +2,18 @@ from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTabl
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from role import Role  
-from database import chercher_list_employes, reinitialiser_mot_de_passe
-
+from database import chercher_list_employes, reinitialiser_mot_de_passe, supprimer_compte, chercher_employes_gestionnaire
+from mysql.connector import IntegrityError
 
 class WindowListEmployes(QWidget):
 
     employeSelectionne = pyqtSignal(str)
 
-    def __init__(self, role): 
+    def __init__(self, role, id_utilisateur): 
         super().__init__()
         self.role = role
+        self.id_utilisateur = id_utilisateur
+
         label_titre = QLabel("Employés", self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
@@ -47,10 +49,14 @@ class WindowListEmployes(QWidget):
         self.btn_reinitialiser.setStyleSheet("max-width: 260px;")
         self.btn_reinitialiser.clicked.connect(self.reinitialiser_mdp)
         self.btn_reinitialiser.setVisible(role == Role.Admin)
+        self.btn_supprimer = QPushButton("Supprimer le compte")
+        self.btn_supprimer.setVisible(role == Role.Admin)
+        self.btn_supprimer.clicked.connect(self.supprimer_compte_selectionne)
 
         ligne_boutons = QHBoxLayout()
         ligne_boutons.addStretch()
         ligne_boutons.addWidget(self.btn_reinitialiser)
+        ligne_boutons.addWidget(self.btn_supprimer)
         ligne_boutons.addStretch()
 
         layout_principal = QVBoxLayout()
@@ -62,9 +68,14 @@ class WindowListEmployes(QWidget):
 
 
     def charger_donnees(self):
-        #Va chercher les données à la base de données
-        self.tous_les_employes = chercher_list_employes()
-        self.afficher_tableau(self.tous_les_employes)
+        if self.role == Role.Gestionnaire:
+            self.tous_les_employes = chercher_employes_gestionnaire(self.id_utilisateur)
+        elif self.role == Role.Admin:
+            self.tous_les_employes = chercher_list_employes()
+        else:
+            self.tous_les_employes = []
+
+        self.filter_employes(self.textbox_recherche.text())
         
     def afficher_tableau(self, employes):
         self.liste_employes.setRowCount(len(employes))
@@ -137,3 +148,36 @@ class WindowListEmployes(QWidget):
             f"Le mot de passe de {nom_complet} a été réinitialisé et son compte est déverrouillé.")
         
         self.charger_donnees()
+
+    def supprimer_compte_selectionne(self):
+        if self.role != Role.Admin:
+            return
+
+        ligne = self.liste_employes.currentRow()
+        if ligne == -1:
+            QMessageBox.warning(self, "Erreur", "Sélectionnez un compte.")
+            return
+
+        item = self.liste_employes.item(ligne, 0)
+        id_utilisateur = item.data(Qt.ItemDataRole.UserRole)
+        nom = f"{item.text()} {self.liste_employes.item(ligne, 1).text()}"
+
+        confirmation = QMessageBox.question(self,"Supprimer le compte",f"Supprimer définitivement le compte de {nom} ?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,)
+
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            supprimer_compte(id_utilisateur)
+        except IntegrityError:
+            QMessageBox.warning(
+                self, "Suppression impossible","Ce compte est lié à des tâches ou à des saisies de temps.")
+            return
+        except Exception as erreur:
+            QMessageBox.critical(self, "Erreur", str(erreur))
+            return
+
+        self.charger_donnees()
+        QMessageBox.information(self, "Succès", "Le compte a été supprimé.")

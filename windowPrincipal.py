@@ -18,6 +18,7 @@ class WindowPrincipal(QWidget):
         self.btn_accueil = QPushButton("Projets")
         self.btn_employe = QPushButton("Employés")
         self.btn_feuille_de_temps = QPushButton("Ma feuille de temps")
+        self.btn_feuille_de_temps.setVisible(role != Role.Admin)
         self.btn_deconnexion = QPushButton("Déconnexion")
         self.btn_deconnexion.clicked.connect(self.deconnexion)
         self.btn_comptes = QPushButton("Comptes en attente")
@@ -42,7 +43,7 @@ class WindowPrincipal(QWidget):
 
         self.pages = QStackedWidget()
         self.page_accueil = WindowListProjets(role, id_utilisateur)
-        self.page_list_employe = WindowListEmployes(role)
+        self.page_list_employe = WindowListEmployes(role, id_utilisateur)
         self.page_feuille_de_temps = WindowFeuilleDeTemps(id_utilisateur=id_utilisateur)
         self.page_employe = WindowFeuilleDeTemps(vueRole=True, role=role)
         self.page_projet = WindowProjet(role, id_utilisateur)

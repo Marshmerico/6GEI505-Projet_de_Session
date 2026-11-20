@@ -13,15 +13,16 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
-from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError
+from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError, chercher_projet, modifier_projet
 
 
 
 class WindowCreationProjet(QWidget):
     projet_cree = pyqtSignal()
-    def __init__(self):
+    def __init__(self, id_projet = None):
         super().__init__()
 
+        self.id_projet = id_projet
         self.setWindowTitle("Création d'un projet")
         self.setFixedSize(400, 500)
 
@@ -85,6 +86,40 @@ class WindowCreationProjet(QWidget):
         boutons.addWidget(boutonAnnuler)
         boutons.addWidget(self.boutonCreer)
         disposition.addLayout(boutons)
+
+        if self.id_projet is not None:
+            self.setWindowTitle("Modification d'un projet")
+            titre.setText("Modification d'un projet")
+            self.boutonCreer.setText("Enregistrer")
+            self.ModeleEdit.setEnabled(False)
+
+            projet = chercher_projet(self.id_projet)
+            if projet is None:
+                QMessageBox.warning(self, "Erreur", "Projet introuvable.")
+                self.boutonCreer.setEnabled(False)
+                return
+
+            self.NomEdit.setText(projet["nom"])
+            self.DescriptionEdit.setPlainText(projet["description"] or "")
+
+            self.dateDeDebut.setMinimumDate(QDate(1752, 9, 14))
+            self.dateDeFin.setMinimumDate(QDate(1752, 9, 14))
+
+            if projet["date_debut"]:
+                self.dateDeDebut.setDate(projet["date_debut"])
+            if projet["date_fin"]:
+                self.dateDeFin.setDate(projet["date_fin"])
+
+            for position, id_g in enumerate(projet["ids_gestionnaires"]):
+                if position > 0:
+                    self.ajouter_champ_gestionnaire()
+
+                combo = self.list_combobox_gestionnaire[position]
+                for index in range(combo.count()):
+                    gestionnaire = combo.itemData(index)
+                    if gestionnaire and gestionnaire[0] == id_g:
+                        combo.setCurrentIndex(index)
+                        break
 
     def remplir_combobox(self, combo_box:QComboBox, exclusions=None):
         if exclusions is None:
@@ -163,11 +198,18 @@ class WindowCreationProjet(QWidget):
             return
 
         try:
-            inserer_projer_avec_gestionnaires(
-                nom, description, modele,
-                date_debut.toPyDate(), date_fin.toPyDate(),
-                gestionnaires_choisis
-            )
+            if self.id_projet is None:
+                inserer_projer_avec_gestionnaires(
+                    nom, description, modele,
+                    date_debut.toPyDate(), date_fin.toPyDate(),
+                    gestionnaires_choisis
+                )
+            else:
+                modifier_projet(
+                    self.id_projet, nom, description,
+                    date_debut.toPyDate(), date_fin.toPyDate(),
+                    gestionnaires_choisis
+                )
         except ProjetExistantError:
             QMessageBox.warning(self, "Erreur", f"Un projet nommé '{nom}' existe déjà.")
             return
