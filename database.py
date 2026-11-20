@@ -1128,3 +1128,27 @@ def creer_modele_depuis_projet(id_projet, nom_modele):
     finally:
         curseur.close()
         connexion.close()
+
+def supprimer_modele(id_modele):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("SELECT est_template FROM PROJET WHERE id_projet = %s", (id_modele,))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Modèle introuvable.")
+        if not ligne[0]:
+            raise ValueError("Ce projet n'est pas un modèle : il ne peut pas être supprimé ici.")
+
+        curseur.execute("UPDATE TACHE SET id_tache_parente = NULL WHERE id_projet = %s", (id_modele,))
+        curseur.execute("DELETE FROM TACHE WHERE id_projet = %s", (id_modele,))
+
+        curseur.execute("DELETE FROM PROJET WHERE id_projet = %s", (id_modele,))
+
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()

@@ -3,7 +3,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
-from database import chercher_list_projets, chercher_projets_employe, supprimer_projet, creer_modele_depuis_projet, ProjetExistantError
+from database import chercher_list_projets, chercher_projets_employe, supprimer_projet, creer_modele_depuis_projet, ProjetExistantError, chercher_list_modeles, supprimer_modele
 
 class WindowListProjets(QWidget):
     projet_selectionne = pyqtSignal(int)
@@ -51,11 +51,16 @@ class WindowListProjets(QWidget):
         self.btn_supprimer.clicked.connect(self.supprimer_projet_selectionne)
         self.btn_modele = QPushButton("Enregistrer comme modèle")
         self.btn_modele.clicked.connect(self.enregistrer_modele)
+        self.btn_supprimer_modele = QPushButton("Supprimer un modèle")
+        self.btn_supprimer_modele.clicked.connect(self.supprimer_modele_choisi)
         
         self.btn_modifier.setVisible(role != Role.Employé)
         self.btn_supprimer.setVisible(role != Role.Employé)
         self.btn_modele.setVisible(role != Role.Employé)
         self.btn_modele.setStyleSheet("max-width: 220px;")
+        self.btn_supprimer_modele.setVisible(role != Role.Employé)
+        self.btn_supprimer_modele.setStyleSheet("max-width: 220px;")
+        
 
         ligne_boutons = QHBoxLayout()
         ligne_boutons.addStretch()
@@ -63,6 +68,7 @@ class WindowListProjets(QWidget):
         ligne_boutons.addWidget(self.btn_modifier)
         ligne_boutons.addWidget(self.btn_supprimer)
         ligne_boutons.addWidget(self.btn_modele)
+        ligne_boutons.addWidget(self.btn_supprimer_modele)
         ligne_boutons.addStretch()
 
         layout_principal.addWidget(label_titre)
@@ -192,3 +198,40 @@ class WindowListProjets(QWidget):
             return
 
         QMessageBox.information(self, "Succès", f"Le modèle « {nom} » a été créé.")
+
+
+    def supprimer_modele_choisi(self):
+        if self.role == Role.Employé:
+            return
+
+        modeles = chercher_list_modeles()  
+        if not modeles:
+            QMessageBox.information(self, "Modèles", "Aucun modèle à supprimer.")
+            return
+        noms = [nom for _id, nom in modeles]
+        nom, ok = QInputDialog.getItem(self, "Supprimer un modèle", "Modèle à supprimer :", noms, 0, False)
+        if not ok:
+            return
+        id_modele = modeles[noms.index(nom)][0]
+
+        texte, ok = QInputDialog.getText(
+            self, "Confirmation",
+            f"Cette suppression est définitive.\nPour confirmer, tapez exactement le nom du modèle :\n\n{nom}",
+        )
+        if not ok:
+            return
+        if texte.strip() != nom:
+            QMessageBox.warning(self, "Suppression annulée", "Le nom tapé ne correspond pas : le modèle n'a pas été supprimé.")
+            return
+
+        # 3. Supprimer
+        try:
+            supprimer_modele(id_modele)
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
+            return
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur", str(e))
+            return
+
+        QMessageBox.information(self, "Succès", f"Le modèle « {nom} » a été supprimé.")
