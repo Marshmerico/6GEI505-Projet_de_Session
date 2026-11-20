@@ -1,6 +1,7 @@
 import mysql.connector
 import hashlib
 import re
+from datetime import date
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -402,20 +403,21 @@ def chercher_taches_employe(id_employe, id_projet, id_tache_parente=None):
 
 def chercher_taches_saisissables(id_employe, id_projet):
     """Tâches assignées à l'employé dans un projet, à tous les niveaux, sauf les tâches terminées.
-    Pour la feuille de temps : (id_tache, titre) ; une sous-tâche est préfixée par sa tâche parente."""
+    Pour la feuille de temps : (id_tache, titre, date_debut, date_fin) ; une sous-tâche est préfixée par sa tâche parente."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         curseur.execute("""
             SELECT t.id_tache,
-                   IF(parent.titre IS NULL, t.titre, CONCAT(parent.titre, ' > ', t.titre))
+                   IF(parent.titre IS NULL, t.titre, CONCAT(parent.titre, ' > ', t.titre)),
+                   t.date_debut, t.date_fin
             FROM AFFECTATION a
             JOIN TACHE t ON t.id_tache = a.id_tache
             LEFT JOIN TACHE parent ON parent.id_tache = t.id_tache_parente
             WHERE a.id_utilisateur = %s AND t.id_projet = %s AND t.statut_tache <> 'TERMINEE'
             ORDER BY t.id_tache
         """, (id_employe, id_projet))
-        return curseur.fetchall()   # (id_tache, titre)
+        return curseur.fetchall()   # (id_tache, titre, date_debut, date_fin)
     finally:
         curseur.close()
         connexion.close()
@@ -622,7 +624,8 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
         connexion.close()
 
 def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures):
-    """Enregistre une saisie d'heures. Les heures réelles de la tâche sont ajoutées à l'approbation."""
+    """Enregistre une saisie d'heures. Les heures réelles de la tâche sont ajoutées à l'approbation.
+    Retourne True si la saisie est après la date de fin prévue de la tâche (tâche en retard)."""
     if heures <= 0:
         raise ValueError("L'heure de fin doit être après l'heure de début.")
 
@@ -631,21 +634,31 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
     try:
         # La tâche doit être assignée à l'utilisateur et ne pas être terminée
         curseur.execute("""
-            SELECT t.statut_tache FROM TACHE t
+            SELECT t.statut_tache, t.date_debut, t.date_fin FROM TACHE t
             JOIN AFFECTATION a ON a.id_tache = t.id_tache
             WHERE t.id_tache = %s AND a.id_utilisateur = %s
         """, (id_tache, id_utilisateur))
         ligne = curseur.fetchone()
         if ligne is None:
             raise ValueError("Cette tâche ne vous est pas assignée.")
-        if ligne[0] == "TERMINEE":
+        statut, date_debut, date_fin = ligne
+        if statut == "TERMINEE":
             raise ValueError("Impossible de saisir des heures sur une tâche terminée.")
+
+        # Dates : pas dans le futur, pas avant le début de la tâche.
+        # Après la date de fin prévue, c'est accepté (la tâche est en retard) : l'interface avertit.
+        if jour > date.today():
+            raise ValueError("Impossible de saisir des heures à une date future.")
+        if date_debut and jour < date_debut:
+            raise ValueError(f"Cette tâche ne commence que le {date_debut} : impossible de saisir des heures avant.")
+        en_retard = bool(date_fin and jour > date_fin)
 
         curseur.execute("""
             INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures))
         connexion.commit()
+        return en_retard
     except Exception:
         connexion.rollback()
         raise

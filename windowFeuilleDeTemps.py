@@ -18,7 +18,8 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QDate
+from PyQt6.QtGui import QTextCharFormat, QColor
 from datetime import date, timedelta, datetime
 from role import Role
 from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, approuver_saisie
@@ -181,6 +182,7 @@ class WindowFeuilleDeTemps(QMainWindow):
         enterDate = QDateEdit()
         enterDate.setCalendarPopup(True)
         enterDate.setDisplayFormat("yyyy-MM-dd")
+        enterDate.setMaximumDate(QDate.currentDate())   # pas de saisie dans le futur
         enterDate.setDate(self.start_of_week)
 
         #heure
@@ -195,15 +197,50 @@ class WindowFeuilleDeTemps(QMainWindow):
             enterProjet.addItem(nom, id_projet)
 
         enterTache = QComboBox()
+        dates_taches = {}   # id_tache -> (date_debut, date_fin)
 
         def remplir_taches():
             enterTache.clear()
+            dates_taches.clear()
             # toutes les tâches assignées, sous-tâches comprises, sauf les terminées
-            for id_tache, titre in chercher_taches_saisissables(self.id_utilisateur, enterProjet.currentData()):
+            for id_tache, titre, debut_tache, fin_tache in chercher_taches_saisissables(self.id_utilisateur, enterProjet.currentData()):
+                dates_taches[id_tache] = (debut_tache, fin_tache)
                 enterTache.addItem(titre, id_tache)
 
+        def surligner_dates_tache():
+            """Dans le calendrier : vert = période prévue de la tâche, orange = après la fin prévue (retard)."""
+            calendrier = enterDate.calendarWidget()
+            calendrier.setDateTextFormat(QDate(), QTextCharFormat())    # efface les anciennes couleurs
+            debut_tache, fin_tache = dates_taches.get(enterTache.currentData(), (None, None))
+            if not debut_tache or not fin_tache:
+                return
+
+            format_prevu = QTextCharFormat()
+            format_prevu.setBackground(QColor("#2E7D32"))
+            format_prevu.setForeground(QColor("white"))
+            format_retard = QTextCharFormat()
+            format_retard.setBackground(QColor("#E65100"))
+            format_retard.setForeground(QColor("white"))
+
+            jour = QDate(debut_tache.year, debut_tache.month, debut_tache.day)
+            fin = QDate(fin_tache.year, fin_tache.month, fin_tache.day)
+            aujourd_hui = QDate.currentDate()
+            while jour <= fin:
+                calendrier.setDateTextFormat(jour, format_prevu)
+                jour = jour.addDays(1)
+            while jour <= aujourd_hui:          # jours de retard, jusqu'à aujourd'hui
+                calendrier.setDateTextFormat(jour, format_retard)
+                jour = jour.addDays(1)
+
+            # proposer une date valide : aujourd'hui si possible, sinon le dernier jour prévu
+            debut_q = QDate(debut_tache.year, debut_tache.month, debut_tache.day)
+            if enterDate.date() < debut_q:
+                enterDate.setDate(min(aujourd_hui, fin) if debut_q <= aujourd_hui else debut_q)
+
         enterProjet.currentIndexChanged.connect(remplir_taches)
+        enterTache.currentIndexChanged.connect(surligner_dates_tache)
         remplir_taches()
+        surligner_dates_tache()
 
         feuilleTemps.addRow("Date :", enterDate)
         feuilleTemps.addRow("Heure de début :", entrerHeureDebut)
@@ -231,7 +268,7 @@ class WindowFeuilleDeTemps(QMainWindow):
                 return
             heures = round((datetime.combine(jour,fin) - datetime.combine(jour,debut)).total_seconds() / 3600, 2)
             try:
-                ajouter_saisie_temps(self.id_utilisateur, id_tache, jour, debut, fin, heures)
+                en_retard = ajouter_saisie_temps(self.id_utilisateur, id_tache, jour, debut, fin, heures)
             except ValueError as e:
                 QMessageBox.warning(self, "Erreur", str(e))
                 return
@@ -242,6 +279,11 @@ class WindowFeuilleDeTemps(QMainWindow):
             # Afficher la semaine de la saisie
             self.start_of_week = jour - timedelta(days=jour.weekday())
             self.afficherSemaine()
+
+            if en_retard:
+                QMessageBox.warning(self, "Tâche en retard",
+                    f"La saisie a été enregistrée, mais la date est après la fin prévue de la tâche "
+                    f"« {enterTache.currentText()} ».\nLa tâche est en retard : pensez à prévenir votre gestionnaire.")
 
     def afficher_employe(self, employe, id_employe):
         self.id_utilisateur = id_employe
