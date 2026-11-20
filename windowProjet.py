@@ -89,6 +89,7 @@ class WindowProjet(QWidget):
             liste = ColonneKanban(code)
             liste.tache_deplacee.connect(self.changer_statut)
             liste.itemClicked.connect(self.afficher_tache)
+            liste.itemDoubleClicked.connect(self.ouvrir_tache_double_clic)
             self.colonnes[code] = liste
             liste.setFixedHeight(250)
             colonne = QVBoxLayout()
@@ -343,6 +344,11 @@ class WindowProjet(QWidget):
         self.pile.append((self.id_tache_selectionnee, titre))
         self.id_tache_parente = self.id_tache_selectionnee
         self.charger_taches()
+
+    def ouvrir_tache_double_clic(self, item):
+        """Double-clic sur une tâche du Kanban : même effet que le bouton « Ouvrir tâche »."""
+        self.afficher_tache(item)
+        self.ouvrir_tache()
 
     def retour(self):
         if not self.pile:

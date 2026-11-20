@@ -198,10 +198,6 @@ class WindowCreationProjet(QWidget):
             if employe is not None and employe not in gestionnaires_choisis:
                 gestionnaires_choisis.append(employe)
 
-        if self.id_projet is None and self.role == Role.Gestionnaire:
-            if all(g[0] != self.id_utilisateur for g in gestionnaires_choisis):
-                gestionnaires_choisis.append((self.id_utilisateur,))
-
         if not gestionnaires_choisis:
             QMessageBox.warning(self, "Erreur", "Veuillez choisir au moins un gestionnaire.")
             return
