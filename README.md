@@ -38,7 +38,7 @@ Les comptes `admin`, `gestionnaire` et `employé` sont à retirer avant la remis
 
 À savoir pendant les tests :
 - après **3 mots de passe erronés**, un compte est verrouillé ; l'admin le débloque dans
-  « Comptes en attente » (section « Comptes verrouillés ») ;
+  « Approbation et Déblocage » (onglet « Déblocage ») ;
 - un nouveau compte (bouton « Créer un compte ») doit être approuvé par l'admin avant de
   pouvoir se connecter ;
 - à la création ou à la réinitialisation, le mot de passe doit contenir au moins

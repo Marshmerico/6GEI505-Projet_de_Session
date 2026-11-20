@@ -138,7 +138,7 @@ DROP PROCEDURE ajouter_colonne_si_absente;
 -- 1. Insertion des 3 projets
 INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures, date_debut, date_fin) VALUES 
 ('Gestion Employés PyQt', 'Développement de l''interface de gestion des employés et des temps de travail avec PyQt6 et MySQL.', 0, 120.50, '2026-11-15', '2026-12-15'),
-('Système Surveillance Réseau', 'Application modulaire de capture vidéo et de notifications d''alerte par e-mail sans OpenCV.', 1, 85.00, '2026-11-20', '2026-12-30'),
+('Système Surveillance Réseau', 'Application modulaire de capture vidéo et de notifications d''alerte par e-mail sans OpenCV.', 0, 85.00, '2026-11-20', '2026-12-30'),
 ('Portail de Suivi de Projet', 'Plateforme collaborative de suivi des tâches et des livrables pour l''équipe de développement.', 0, 150.00, '2026-12-01', '2027-01-31');
 
 -- 2. Association des projets aux vrais gestionnaires (Louise Villeneuve et Pierre Tremblay) de manière sécurisée

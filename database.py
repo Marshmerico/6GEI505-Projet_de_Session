@@ -119,12 +119,29 @@ def chercher_list_projets():
         curseur.execute("""
             SELECT id_projet, nom
             FROM PROJET
+            WHERE COALESCE(est_template, FALSE) = FALSE
             ORDER BY nom
         """)
         return curseur.fetchall()   # [(id_projet, nom), ...]
     finally:
         curseur.close()
         connexion.close()
+
+def chercher_list_modeles():
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT id_projet, nom
+            FROM PROJET
+            WHERE est_template = TRUE
+            ORDER BY nom
+        """)
+        return curseur.fetchall()   # [(id_projet, nom), ...]
+    finally:
+        curseur.close()
+        connexion.close()
+
 
 def chercher_projets_employe(id_employe):
     connexion = ouvrir_connexion()
@@ -924,6 +941,62 @@ def supprimer_projet(id_projet):
             raise ValueError("Projet introuvable.")
 
         connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def copier_taches(curseur, id_projet_source, id_projet_cible):
+    curseur.execute("""
+        SELECT id_tache, id_tache_parente, titre, description, heures_prevues 
+        FROM TACHE
+        where id_projet =%s
+        ORDER BY id_tache
+        """, (id_projet_source,))
+    taches = curseur.fetchall()
+
+    nouveaux_ids = {}    
+    for id_tache, id_parent, titre, description, heures_prevues in taches:
+        nouveau_parent = nouveaux_ids[id_parent] if id_parent is not None else None
+        curseur.execute("""
+            INSERT INTO TACHE (id_projet, id_tache_parente, titre, description, heures_prevues)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (id_projet_cible, nouveau_parent, titre, description, heures_prevues))
+        nouveaux_ids[id_tache] = curseur.lastrowid
+
+def creer_modele_depuis_projet(id_projet, nom_modele):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("""
+            SELECT description_projet, budget_heures
+            FROM PROJET
+            WHERE id_projet = %s
+        """, (id_projet,))
+        projet = curseur.fetchone()
+        if projet is None:
+            raise ValueError("Projet introuvable.")
+        description, budget = projet
+
+        curseur.execute("""
+            INSERT INTO PROJET (nom, description_projet, est_template, budget_heures)
+            VALUES (%s, %s, TRUE, %s)
+        """, (nom_modele, description, budget))
+
+        id_modele = curseur.lastrowid
+
+        copier_taches(curseur,id_projet , id_modele)
+
+        connexion.commit()
+        return id_modele
+
+    except mysql.connector.IntegrityError as e:
+        connexion.rollback()
+        if e.errno == 1062:          # nom déjà utilisé
+            raise ProjetExistantError(nom_modele)
+        raise
     except Exception:
         connexion.rollback()
         raise

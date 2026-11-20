@@ -1,6 +1,5 @@
 from PyQt6.QtWidgets import QHeaderView, QLabel, QListWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QLineEdit, QInputDialog, QMessageBox, QHBoxLayout
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor
 from role import Role  
 from database import chercher_list_employes, reinitialiser_mot_de_passe, chercher_statuts_approbation, supprimer_compte, chercher_employes_gestionnaire
 from mysql.connector import IntegrityError
@@ -26,16 +25,14 @@ class WindowListEmployes(QWidget):
         self.liste_employes = QTableWidget()
         self.liste_employes.setFixedWidth(600)
         self.liste_employes.setFixedHeight(400)
-        self.liste_employes.setColumnCount(5)
-        self.liste_employes.setHorizontalHeaderLabels(["", "Prénom", "Nom", "Rôle", "Statut"])
+        self.liste_employes.setColumnCount(4)
+        self.liste_employes.setHorizontalHeaderLabels(["", "Prénom", "Nom", "Rôle"])
         header = self.liste_employes.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         self.liste_employes.setColumnWidth(0, 40)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
-        self.liste_employes.setColumnHidden(4, role != Role.Admin )
         self.liste_employes.verticalHeader().setVisible(False)
         self.liste_employes.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.liste_employes.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -88,11 +85,6 @@ class WindowListEmployes(QWidget):
             self.liste_employes.setItem(ligne_idx, 1, item_prenom)
             self.liste_employes.setItem(ligne_idx, 2, QTableWidgetItem(nom))
             self.liste_employes.setItem(ligne_idx, 3, QTableWidgetItem(role))
-            texte_statut = "Verrouillé" if est_verrouille else "Actif"
-            item_statut = QTableWidgetItem(texte_statut)
-            if est_verrouille :
-                item_statut.setForeground(QColor("red"))
-            self.liste_employes.setItem(ligne_idx, 4, item_statut)
 
             # Pastille (Simon, #39) : gris = aucune saisie, jaune = heures à approuver, vert = tout approuvé
             total, attente = self.statuts.get(id_utilisateur, (0, 0))

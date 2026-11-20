@@ -1,7 +1,7 @@
 import sys
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QMessageBox,
+    QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QMessageBox, QTabWidget, QLineEdit,
 )
 from PyQt6.QtCore import Qt
 
@@ -11,12 +11,11 @@ class WindowComptesEnAttente(QWidget):
     def __init__(self):
         super().__init__()
 
-        label_titre = QLabel("Comptes en attente", self)
+        label_titre = QLabel("Approbation et Déblocage", self)
         label_titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_titre.setStyleSheet("font-size: 30px; font-weight: bold; margin-bottom: 20px;")
 
         self.tableau = QTableWidget()
-        self.tableau.setFixedHeight(500)
         self.tableau.setFixedWidth(600)
         self.tableau.setColumnCount(3)
         self.tableau.setHorizontalHeaderLabels(["Prénom", "Nom", "Courriel"])
@@ -41,10 +40,6 @@ class WindowComptesEnAttente(QWidget):
         ligne_actions.addWidget(self.btn_approuver)
         ligne_actions.addStretch()
 
-        label_verrouilles = QLabel("Comptes verrouillés", self)
-        label_verrouilles.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        label_verrouilles.setStyleSheet("font-size: 20px; font-weight: bold; margin-top: 15px;")
-
         self.tableau_verrouilles = QTableWidget()
         self.tableau_verrouilles.setFixedWidth(600)
         self.tableau_verrouilles.setColumnCount(3)
@@ -63,18 +58,65 @@ class WindowComptesEnAttente(QWidget):
         ligne_debloquer.addWidget(self.btn_debloquer)
         ligne_debloquer.addStretch()
 
+        # Onglet « Approbation » : comptes créés en attente d'un rôle
+        page_approbation = QWidget()
+        layout_approbation = QVBoxLayout(page_approbation)
+        layout_approbation.addWidget(self.tableau, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout_approbation.addLayout(ligne_actions)
+
+        # Onglet « Déblocage » : comptes verrouillés après 3 échecs de connexion
+        page_deblocage = QWidget()
+        layout_deblocage = QVBoxLayout(page_deblocage)
+        layout_deblocage.addWidget(self.tableau_verrouilles, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout_deblocage.addLayout(ligne_debloquer)
+
+        self.onglets = QTabWidget()
+        self.onglets.addTab(page_approbation, "Approbation")
+        self.onglets.addTab(page_deblocage, "Déblocage")
+
+        # Barre de recherche : filtre les deux onglets par prénom, nom ou courriel
+        self.textbox_recherche = QLineEdit()
+        self.textbox_recherche.setPlaceholderText("Rechercher un compte...")
+        self.textbox_recherche.setFixedWidth(600)
+        self.textbox_recherche.textChanged.connect(self.filtrer_comptes)
+
+        recherche = QHBoxLayout()
+        recherche.addStretch()
+        recherche.addWidget(QLabel("Recherche :"))
+        recherche.addWidget(self.textbox_recherche)
+        recherche.addStretch()
+
+        self.comptes_en_attente = []
+        self.comptes_verrouilles = []
+
         layout_principal = QVBoxLayout(self)
         layout_principal.addWidget(label_titre)
-        layout_principal.addWidget(self.tableau, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout_principal.addLayout(ligne_actions)
-        layout_principal.addWidget(label_verrouilles)
-        layout_principal.addWidget(self.tableau_verrouilles, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout_principal.addLayout(ligne_debloquer)
+        layout_principal.addLayout(recherche)
+        layout_principal.addWidget(self.onglets)
 
         self.charger_donnees()
 
     def charger_donnees(self):
-        comptes = chercher_comptes_en_attente()
+        #Va chercher les données à la base de données
+        self.comptes_en_attente = chercher_comptes_en_attente()
+        self.comptes_verrouilles = chercher_comptes_verrouilles()
+        self.filtrer_comptes(self.textbox_recherche.text())
+
+    def filtrer_comptes(self, text):
+        texte_cherche = text.lower()
+
+        def correspond(compte):
+            id_utilisateur, prenom, nom, courriel = compte
+            return (texte_cherche in prenom.lower()
+                    or texte_cherche in nom.lower()
+                    or texte_cherche in courriel.lower())
+
+        self.afficher_tableaux(
+            [c for c in self.comptes_en_attente if correspond(c)],
+            [c for c in self.comptes_verrouilles if correspond(c)],
+        )
+
+    def afficher_tableaux(self, comptes, comptes_verrouilles):
         self.tableau.setRowCount(len(comptes))
         for ligne, (id_utilisateur,prenom, nom, courriel) in enumerate(comptes):
             item_prenom=QTableWidgetItem(prenom)
@@ -83,7 +125,6 @@ class WindowComptesEnAttente(QWidget):
             self.tableau.setItem(ligne, 1, QTableWidgetItem(nom))
             self.tableau.setItem(ligne, 2, QTableWidgetItem(courriel))
 
-        comptes_verrouilles = chercher_comptes_verrouilles()
         self.tableau_verrouilles.setRowCount(len(comptes_verrouilles))
         for ligne, (id_utilisateur, prenom, nom, courriel) in enumerate(comptes_verrouilles):
             item_prenom = QTableWidgetItem(prenom)

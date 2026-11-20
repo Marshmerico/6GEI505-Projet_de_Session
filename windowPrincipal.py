@@ -21,7 +21,8 @@ class WindowPrincipal(QWidget):
         self.btn_feuille_de_temps.setVisible(role != Role.Admin)
         self.btn_deconnexion = QPushButton("Déconnexion")
         self.btn_deconnexion.clicked.connect(self.deconnexion)
-        self.btn_comptes = QPushButton("Comptes en attente")
+        self.btn_comptes = QPushButton("Approbation et Déblocage")
+        self.btn_comptes.setStyleSheet("max-width: 220px;")
         self.btn_comptes.setVisible(role == Role.Admin)
 
         if role == Role.Employé:
