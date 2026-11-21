@@ -22,7 +22,7 @@ from PyQt6.QtCore import Qt, QDate
 from PyQt6.QtGui import QTextCharFormat, QColor
 from datetime import date, timedelta, datetime
 from role import Role
-from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, approuver_saisie
+from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, chercher_saisies_en_attente, approuver_saisie
 
 
 def formater_heure(valeur):
@@ -300,20 +300,42 @@ class WindowFeuilleDeTemps(QMainWindow):
 
     def remplirListeSaisies(self, liste):
         liste.clear()
-        fin_semaine = self.start_of_week + timedelta(days=6)
-        for id_saisie, jour, debut, fin, heures, titre, projet, approuve in chercher_saisies_semaine(
-                self.id_utilisateur, self.start_of_week, fin_semaine, self.filtre_gestionnaire()):
-            texte = f"{jour.strftime('%d/%m')} {formater_heure(debut)} - {formater_heure(fin)}  {titre} ({projet})"
-            item = QListWidgetItem(texte)
-            item.setData(Qt.ItemDataRole.UserRole, id_saisie)
-            if approuve:
-                item.setText(texte + "   * Approuvé")
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(Qt.CheckState.Checked)
-            else:
+        debut_semaine = self.start_of_week
+        fin_semaine = self.start_of_week + timedelta(days = 6)
+        saisies = chercher_saisies_en_attente(self.id_utilisateur, self.filtre_gestionnaire())
+
+        saisies_semaine = [s for s in saisies if debut_semaine <= s[1] <= fin_semaine]
+        saisies_restantes = [s for s in saisies if not (debut_semaine <= s[1] <= fin_semaine)]
+
+        def ajouter_header(texte):
+            entete = QListWidgetItem(texte)
+            entete.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            police = entete.font()
+            police.setBold(True)
+            entete.setFont(police)
+            liste.addItem(entete)
+
+        def ajouter_saisies(lignes):
+            if not lignes:
+                vide = QListWidgetItem("   (aucune heure en attente)")
+                vide.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                liste.addItem(vide)
+                return
+
+            for id_saisie, jour, debut, fin, heures, titre, projet, approuve in lignes:
+                texte = f"{jour.strftime('%d/%m/%Y')} {formater_heure(debut)} - {formater_heure(fin)} {titre} ({projet})"
+                item = QListWidgetItem(texte)
+                item.setData(Qt.ItemDataRole.UserRole, id_saisie)
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Unchecked)
-            liste.addItem(item)
+                liste.addItem(item)
+
+        ajouter_header(f"Semaine du {debut_semaine.strftime('%d/%m/%Y')} au {fin_semaine.strftime('%d/%m/%Y')}")
+        ajouter_saisies(saisies_semaine)
+        if saisies_restantes:
+            ajouter_header("Autres semaines")
+            ajouter_saisies(saisies_restantes)
+                
 
     def ouvrirMenuApprobation(self):
         if self.id_utilisateur is None:
