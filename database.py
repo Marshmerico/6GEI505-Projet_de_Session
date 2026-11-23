@@ -624,7 +624,7 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
         curseur.close()
         connexion.close()
 
-def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures):
+def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures, commentaire = None):
     """Enregistre une saisie d'heures. Les heures réelles de la tâche sont ajoutées à l'approbation.
     Retourne True si la saisie est après la date de fin prévue de la tâche (tâche en retard)."""
     if heures <= 0:
@@ -655,9 +655,9 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
         en_retard = bool(date_fin and jour > date_fin)
 
         curseur.execute("""
-            INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures))
+            INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures, commentaire)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures, commentaire))
         connexion.commit()
         return en_retard
     except Exception:
@@ -669,13 +669,13 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
 
 
 def chercher_saisies_semaine(id_utilisateur, lundi, dimanche, id_gestionnaire=None):
-    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve).
+    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve, commentaire).
     Avec id_gestionnaire : seulement les saisies sur les projets de ce gestionnaire."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         requete = """
-            SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve
+            SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve, s.commentaire
             FROM SAISIE_TEMPS s
             JOIN TACHE  t ON t.id_tache  = s.id_tache
             JOIN PROJET p ON p.id_projet = t.id_projet
@@ -737,6 +737,71 @@ def enregistrer_commentaires_tache(id_tache, texte, id_utilisateur, est_admin):
             "UPDATE TACHE SET commentaires = %s WHERE id_tache = %s",
             (texte, id_tache),
         )
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def modifier_saisie(id_saisie, id_utilisateur, jour, heure_debut, heure_fin, heures, commentaire = None):
+        """Modifie une saisie de temps. Refusé si déja approuvé"""
+        if heures <=0:
+            raise ValueError("L'heure de fin doit être après l'heure de début")
+
+        connexion = ouvrir_connexion()
+        curseur = connexion.cursor()
+
+        try:
+            curseur.execute("""
+            SELECT s.id_utilisateur, s.approuve, t.date_debut
+            FROM SAISIE_TEMPS s
+            JOIN TACHE t ON t.id_tache = s.id_tache
+            WHERE s.id_saisie = %s
+            """, (id_saisie,))
+            ligne = curseur.fetchone()
+
+            if ligne is None:
+                raise ValueError("Saisie introuvable")
+            id_proprietaire, approuve, date_debut = ligne
+            if id_proprietaire != id_utilisateur:
+                raise ValueError("Vous ne pouvez pas modifier les saisies des autres")
+            if date.today() < jour:
+                raise ValueError("Vous ne pouvez pas saisir des heures à une date future")
+            if approuve:
+                raise ValueError("La saisie que vous essayez de modifier à déja été approuvé")
+            if date_debut and jour < date_debut:
+                raise ValueError(f"Vous devez attendre que la tâche commence avant d'y ajouter des heures ({date_debut})")
+
+            curseur.execute("""
+            UPDATE SAISIE_TEMPS
+            SET date_saisie = %s, heure_debut = %s, heure_fin = %s, heures = %s, commentaire = %s
+            WHERE id_saisie = %s AND approuve = FALSE
+            """, (jour,heure_debut,heure_fin,heures,commentaire,id_saisie))
+            connexion.commit()
+        except Exception:
+            connexion.rollback()
+            raise
+        finally:
+            curseur.close()
+            connexion.close()
+
+def supprimer_saisie(id_saisie, id_utilisateur):
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("SELECT id_utilisateur, approuve FROM SAISIE_TEMPS WHERE id_saisie = %s", (id_saisie,))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Saisie introuvable")
+        id_proprietaire, approuve = ligne
+        if id_proprietaire != id_utilisateur:
+            raise ValueError("Vous ne pouvez pas supprimer les saisies des autres utilisateurs")
+        if approuve:
+            raise ValueError("Vous ne pouvez pas supprimer une saisie qui à déja été approuvé")
+
+        curseur.execute("DELETE FROM SAISIE_TEMPS WHERE id_saisie = %s AND approuve = FALSE", (id_saisie,))
         connexion.commit()
     except Exception:
         connexion.rollback()
@@ -923,13 +988,13 @@ def approuver_saisie(id_saisie, id_approbateur, est_admin):
 
 def chercher_saisies_en_attente(id_utilisateur, id_gestionnaire = None):
     """Liste des saisies en attente d'approbation:
-    (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve)
+    (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve, commentaire)
     Avec id_gestionnaire : peut seulement approuver les projet de ce gestionnaire."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         requete = """
-        SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve
+        SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve, s.commentaire
         FROM SAISIE_TEMPS s
         JOIN TACHE  t ON t.id_tache  = s.id_tache
         JOIN PROJET p ON p.id_projet = t.id_projet

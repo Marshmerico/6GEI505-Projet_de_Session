@@ -132,6 +132,7 @@ CALL ajouter_colonne_si_absente('TACHE', 'date_fin', 'DATE');
 CALL ajouter_colonne_si_absente('TACHE', 'heures_totales', 'DECIMAL(10, 2) NOT NULL DEFAULT 0');
 CALL ajouter_colonne_si_absente('TACHE', 'commentaires', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'approuve', 'BOOLEAN NOT NULL DEFAULT FALSE');
+CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'commentaire', 'TEXT NULL');
 
 DROP PROCEDURE ajouter_colonne_si_absente;
 
