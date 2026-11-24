@@ -1,4 +1,3 @@
-from io import text_encoding
 from PyQt6.QtWidgets import (
     QMainWindow,
     QTimeEdit,
@@ -21,7 +20,7 @@ from PyQt6.QtWidgets import (
     QInputDialog,
     QLineEdit,
 )
-from PyQt6.QtCore import Qt, QDate, QTime
+from PyQt6.QtCore import Qt, QDate, QTime, QTimer
 from PyQt6.QtGui import QTextCharFormat, QColor
 from datetime import date, timedelta, datetime
 from role import Role
@@ -97,12 +96,14 @@ class WindowFeuilleDeTemps(QMainWindow):
         disposition.addLayout(rangeeSemaine)
         
         #tableau
-        self.tableau = QTableWidget(2, 7)
+        self.tableau = QTableWidget(1, 7)
         self.tableau.setHorizontalHeaderLabels(["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"])
         self.tableau.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.tableau.setRowHeight(0, 150)
-        self.tableau.setRowHeight(1, 100)
         self.tableau.setFixedHeight(290)
+        # Affichage complet : retour à la ligne, aucun « … », défilement si une journée est chargée
+        self.tableau.setWordWrap(True)
+        self.tableau.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.tableau.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.tableau.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tableau.verticalHeader().setVisible(False)
 
@@ -180,32 +181,61 @@ class WindowFeuilleDeTemps(QMainWindow):
             jour = self.start_of_week + timedelta(days=i)
             saisies = saisies_par_jour.get(jour, [])
             self.saisies_colonne[i]=saisies
+
+            # Infobulle : toutes les informations des saisies du jour
+            infobulle = "\n\n".join(
+                f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)\n"
+                f"Tâche : {titre}\nProjet : {projet}\n"
+                f"Statut : {'Approuvée' if approuve else 'En attente'}"
+                + (f"\nCommentaire : {commentaire}" if commentaire else "")
+                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies
+            )
+
             if self.vueRole:
                 # Vue du gestionnaire : vert = approuvée, rouge = en attente (Simon, #38)
                 lignes = []
                 for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies:
                     couleur = "#008000" if approuve else "#FF0000"
-                    texte = f"{formater_heure(debut)} - {formater_heure(fin)}<br>{titre} ({projet})"
-                    lignes.append(f"<span style = 'color: {couleur}'> {texte}</span>")
+                    texte = f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)<br>{escape(titre)}"
+                    if commentaire:
+                        texte += f"<br><i>« {escape(commentaire)} »</i>"
+                    lignes.append(f"<span style='color: {couleur}'>{texte}</span>")
                 etiquette = QLabel("<br><br>".join(lignes))
                 etiquette.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
                 etiquette.setWordWrap(True)
+                etiquette.setToolTip(infobulle)
                 self.tableau.setCellWidget(0, i, etiquette)
             else:
                 textes = []
                 for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies:
-                    texte = f"{formater_heure(debut)} - {formater_heure(fin)}\n{titre} ({projet})"
+                    texte = f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)\n{titre}"
+                    if commentaire:
+                        texte += f"\n« {commentaire} »"
                     if approuve:
-                        texte += "\n* Approuvé"
+                        texte += "\n✓ Approuvée"
                     textes.append(texte)
-                self.tableau.setItem(0, i, QTableWidgetItem("\n\n".join(textes)))
-            commentaires = [f"{formater_heure(s[2])}:{s[8]}" for s in saisies if s[8]]
-            item_commentaire = QTableWidgetItem("\n\n".join(commentaires))
-            police = item_commentaire.font()
-            police.setItalic(True)
-            item_commentaire.setFont(police)
-            item_commentaire.setTextAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-            self.tableau.setItem(1, i, item_commentaire)
+                item = QTableWidgetItem("\n\n".join(textes))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+                item.setToolTip(infobulle)
+                self.tableau.setItem(0, i, item)
+
+        self.ajuster_hauteur()
+
+    def ajuster_hauteur(self):
+        """La rangée prend la hauteur de son contenu (au moins la hauteur visible du tableau)."""
+        hauteur_min = 230
+        if self.vueRole:
+            hauteur = hauteur_min
+            for i in range(7):
+                etiquette = self.tableau.cellWidget(0, i)
+                if etiquette is not None:
+                    largeur = max(self.tableau.columnWidth(i) - 6, 40)
+                    hauteur = max(hauteur, etiquette.heightForWidth(largeur) + 10)
+            self.tableau.setRowHeight(0, hauteur)
+        else:
+            self.tableau.resizeRowToContents(0)
+            if self.tableau.rowHeight(0) < hauteur_min:
+                self.tableau.setRowHeight(0, hauteur_min)
 
     def ouvrirSaisie(self, ligne, colonne):
         """Double click sur un jour -> modifier ou supprimer une saisie"""
@@ -543,6 +573,7 @@ class WindowFeuilleDeTemps(QMainWindow):
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
         super().showEvent(event)
-        self.tableau.clearSelection()   
+        self.tableau.clearSelection()
+        QTimer.singleShot(0, self.ajuster_hauteur)   
 
 

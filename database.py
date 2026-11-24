@@ -755,7 +755,7 @@ def modifier_saisie(id_saisie, id_utilisateur, jour, heure_debut, heure_fin, heu
 
         try:
             curseur.execute("""
-            SELECT s.id_utilisateur, s.approuve, t.date_debut
+            SELECT s.id_utilisateur, s.approuve, t.date_debut, t.statut_tache
             FROM SAISIE_TEMPS s
             JOIN TACHE t ON t.id_tache = s.id_tache
             WHERE s.id_saisie = %s
@@ -764,9 +764,11 @@ def modifier_saisie(id_saisie, id_utilisateur, jour, heure_debut, heure_fin, heu
 
             if ligne is None:
                 raise ValueError("Saisie introuvable")
-            id_proprietaire, approuve, date_debut = ligne
+            id_proprietaire, approuve, date_debut, statut_tache = ligne
             if id_proprietaire != id_utilisateur:
                 raise ValueError("Vous ne pouvez pas modifier les saisies des autres")
+            if statut_tache == "TERMINEE":
+                raise ValueError("Impossible de modifier une saisie sur une tâche terminée.")
             if date.today() < jour:
                 raise ValueError("Vous ne pouvez pas saisir des heures à une date future")
             if approuve:
