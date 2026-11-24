@@ -48,6 +48,7 @@ GRANT ALL PRIVILEGES ON uqac_gestion_projets_db.* TO 'lag_app'@'localhost';
 CREATE TABLE IF NOT EXISTS PROJET (
     id_projet int AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(20) NULL UNIQUE,
+    statut_projet VARCHAR(20) NOT NULL DEFAULT 'EN_ATTENTE',
     nom VARCHAR(100) NOT NULL UNIQUE,
     description_projet TEXT,
     est_template BOOLEAN,
@@ -135,6 +136,7 @@ CALL ajouter_colonne_si_absente('TACHE', 'commentaires', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'approuve', 'BOOLEAN NOT NULL DEFAULT FALSE');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'commentaire', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('PROJET', 'code', 'VARCHAR(20) NULL UNIQUE');
+CALL ajouter_colonne_si_absente('PROJET', 'statut_projet', 'VARCHAR(20) NOT NULL DEFAULT ''EN_ATTENTE''');
 
 DROP PROCEDURE ajouter_colonne_si_absente;
 
@@ -148,6 +150,10 @@ INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures,
 UPDATE PROJET SET code = 'GEP-001' WHERE nom = 'Gestion Employés PyQt' AND code IS NULL;
 UPDATE PROJET SET code = 'SSR-001' WHERE nom = 'Système Surveillance Réseau' AND code IS NULL;
 UPDATE PROJET SET code = 'PSP-001' WHERE nom = 'Portail de Suivi de Projet' AND code IS NULL;
+
+-- États des projets de démonstration (seulement s'ils sont encore à l'état par défaut)
+UPDATE PROJET SET statut_projet = 'ACTIF' WHERE nom = 'Gestion Employés PyQt' AND statut_projet = 'EN_ATTENTE';
+UPDATE PROJET SET statut_projet = 'ACTIF' WHERE nom = 'Système Surveillance Réseau' AND statut_projet = 'EN_ATTENTE';
 
 -- 2. Association des projets aux vrais gestionnaires (Louise Villeneuve et Pierre Tremblay) de manière sécurisée
 INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES 

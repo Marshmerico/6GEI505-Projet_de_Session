@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
 from role import Role
+from statuts import STATUTS_PROJET
 from database import chercher_list_gestionnaires, inserer_projer_avec_gestionnaires, ProjetExistantError, chercher_projet, modifier_projet, chercher_list_modeles
 
 
@@ -28,7 +29,7 @@ class WindowCreationProjet(QWidget):
         self.id_utilisateur = id_utilisateur
         self.role = role
         self.setWindowTitle("Création d'un projet")
-        self.setFixedSize(400, 570)
+        self.setFixedSize(400, 605)
 
         disposition = QVBoxLayout(self)
 
@@ -80,6 +81,10 @@ class WindowCreationProjet(QWidget):
         self.formulaire.addRow("Nom :", self.NomEdit)
         self.formulaire.addRow("Description :", self.DescriptionEdit)
         self.formulaire.addRow("Budget d'heures :", self.BudgetEdit)
+        self.StatutEdit = QComboBox()
+        for code_statut, libelle in STATUTS_PROJET.items():
+            self.StatutEdit.addItem(libelle, code_statut)
+        self.formulaire.addRow("État :", self.StatutEdit)
         self.formulaire.addRow("Modèle :", self.ModeleEdit)           
         self.formulaire.addRow("Date de début : ", self.dateDeDebut)
         self.formulaire.addRow("Date de fin : ", self.dateDeFin)
@@ -118,6 +123,9 @@ class WindowCreationProjet(QWidget):
             self.NomEdit.setText(projet["nom"])
             self.DescriptionEdit.setPlainText(projet["description"] or "")
             self.BudgetEdit.setValue(float(projet["budget_heures"] or 0))
+            index_statut = self.StatutEdit.findData(projet["statut"])
+            if index_statut != -1:
+                self.StatutEdit.setCurrentIndex(index_statut)
 
             self.dateDeDebut.setMinimumDate(QDate(1752, 9, 14))
             self.dateDeFin.setMinimumDate(QDate(1752, 9, 14))
@@ -194,6 +202,7 @@ class WindowCreationProjet(QWidget):
         nom = self.NomEdit.text().strip()
         description = self.DescriptionEdit.toPlainText().strip()
         budget = self.BudgetEdit.value()
+        statut_projet = self.StatutEdit.currentData()
         id_modele = self.ModeleEdit.currentData()
 
         if not nom or not description:
@@ -222,7 +231,7 @@ class WindowCreationProjet(QWidget):
                     nom, description, id_modele,
                     date_debut.toPyDate(), date_fin.toPyDate(),
                     gestionnaires_choisis,
-                    code=code, budget_heures=budget
+                    code=code, budget_heures=budget, statut_projet=statut_projet
                 )
             else:
                 modifier_projet(
@@ -230,7 +239,7 @@ class WindowCreationProjet(QWidget):
                     date_debut.toPyDate(), date_fin.toPyDate(),
                     gestionnaires_choisis,
                     self.id_utilisateur, self.role == Role.Admin,
-                    code=code, budget_heures=budget
+                    code=code, budget_heures=budget, statut_projet=statut_projet
                 )
         except ProjetExistantError:
             QMessageBox.warning(self, "Erreur", f"Un projet utilise déjà ce nom ('{nom}') ou ce code ('{code.upper()}').")

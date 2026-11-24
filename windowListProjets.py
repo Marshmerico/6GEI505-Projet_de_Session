@@ -3,7 +3,8 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from role import Role
 from windowCreationProjet import WindowCreationProjet
-from database import chercher_list_projets, chercher_projets_employe, supprimer_projet, creer_modele_depuis_projet, ProjetExistantError, chercher_list_modeles, supprimer_modele
+from statuts import STATUTS_PROJET
+from database import chercher_statuts_projets, chercher_list_projets, chercher_projets_employe, supprimer_projet, creer_modele_depuis_projet, ProjetExistantError, chercher_list_modeles, supprimer_modele
 
 class WindowListProjets(QWidget):
     projet_selectionne = pyqtSignal(int)
@@ -103,10 +104,29 @@ class WindowListProjets(QWidget):
 
     def afficher_projets(self, projets):
         self.liste_projets.clear()
+        statuts = chercher_statuts_projets()
+        couleurs_etat = {"ACTIF": "#43A047", "EN_ATTENTE": "#9E9E9E", "COMPLETE": "#1E88E5"}
         for id_projet, nom in projets:
-            item = QListWidgetItem(nom)
+            code_etat = statuts.get(id_projet)
+            item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, id_projet)   # on garde l'id dans l'item
+            item.setData(Qt.ItemDataRole.UserRole + 1, nom)     # et le nom du projet
+
+            # Une ligne : le nom à gauche, l'état tout à droite
+            ligne = QWidget()
+            disposition_ligne = QHBoxLayout(ligne)
+            disposition_ligne.setContentsMargins(6, 3, 10, 3)
+            disposition_ligne.addWidget(QLabel(nom))
+            disposition_ligne.addStretch()
+            label_etat = QLabel(STATUTS_PROJET.get(code_etat, ""))
+            label_etat.setStyleSheet(f"color: {couleurs_etat.get(code_etat, '#9E9E9E')}; font-weight: bold;")
+            disposition_ligne.addWidget(label_etat)
+            # Les clics traversent la ligne : sélection et double-clic restent gérés par la liste
+            ligne.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+            item.setSizeHint(ligne.sizeHint())
             self.liste_projets.addItem(item)
+            self.liste_projets.setItemWidget(item, ligne)
 
     def showEvent(self, event):
         """Déclenché automatiquement chaque fois que la fenêtre redevient visible"""
@@ -140,7 +160,7 @@ class WindowListProjets(QWidget):
         confirmation = QMessageBox.question(
             self,
             "Supprimer le projet",
-            f"Supprimer définitivement « {item.text()} » ?\n\n",
+            f"Supprimer définitivement « {item.data(Qt.ItemDataRole.UserRole + 1)} » ?\n\n",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -177,7 +197,7 @@ class WindowListProjets(QWidget):
             "Enregistrer comme modèle",
             "Nom du modèle :",
             QLineEdit.EchoMode.Normal,
-            f"Modèle - {item.text()}",
+            f"Modèle - {item.data(Qt.ItemDataRole.UserRole + 1)}",
         )
         nom = nom.strip()
         if not ok or not nom:

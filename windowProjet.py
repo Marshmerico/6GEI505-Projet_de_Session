@@ -16,7 +16,7 @@ from database import chercher_projet, chercher_taches_projet, chercher_taches_em
 from windowCreationTache import WindowCreationTache
 from role import Role
 from dialogArborescence import DialogArborescence
-from statuts import STATUTS
+from statuts import STATUTS, STATUTS_PROJET
 from dialogCommentaires import DialogCommentaire
 from dialogSuiviHeures import DialogSuiviHeures
 from alerte import Alerte
@@ -157,6 +157,7 @@ class WindowProjet(QWidget):
         self.projet_gestionnaires.setWordWrap(True)
         self.projet_dates = QLabel("-")
         self.projet_code = QLabel("-")
+        self.projet_etat = QLabel("-")
         self.projet_budget = QLabel("-")
         self.projet_description = QLabel("-")
         self.projet_description.setWordWrap(True)
@@ -165,6 +166,7 @@ class WindowProjet(QWidget):
         info_projet.setContentsMargins(10, 10, 10, 10)
         info_projet.setHorizontalSpacing(25)
         info_projet.addRow("Code :", self.projet_code)
+        info_projet.addRow("État :", self.projet_etat)
         info_projet.addRow("Gestionnaire(s) :", self.projet_gestionnaires)
         info_projet.addRow("Dates :", self.projet_dates)
         info_projet.addRow("Budget :", self.projet_budget)
@@ -226,6 +228,7 @@ class WindowProjet(QWidget):
           self.projet_budget.setText("-")
       self.projet_description.setText(projet["description"] or "-")
       self.projet_code.setText(projet["code"] or "-")
+      self.projet_etat.setText(STATUTS_PROJET.get(projet["statut"], projet["statut"] or "-"))
       peut_modifier = self.role == Role.Admin or (
             self.role == Role.Gestionnaire and self.id_utilisateur in projet["ids_gestionnaires"]
       )

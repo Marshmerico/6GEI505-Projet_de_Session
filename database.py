@@ -1,7 +1,7 @@
 import mysql.connector
 import hashlib
 import re
-from datetime import date
+from datetime import date, timedelta
 
 # Compte MySQL commun de l'équipe, créé par db_schema_init.sql.
 DB_CONFIG = {
@@ -75,18 +75,26 @@ def valider_code_et_budget(code, budget_heures):
         raise ValueError("Le budget d'heures doit être plus grand que 0.")
     return code
 
-def inserer_projer_avec_gestionnaires(nom, description_projet, id_modele, date_debut, date_fin, liste_gestionnaires, code=None, budget_heures=None):
+STATUTS_PROJET_VALIDES = ("EN_ATTENTE", "ACTIF", "COMPLETE")
+
+def valider_statut_projet(statut_projet):
+    if statut_projet not in STATUTS_PROJET_VALIDES:
+        raise ValueError(f"État de projet invalide : {statut_projet}")
+    return statut_projet
+
+def inserer_projer_avec_gestionnaires(nom, description_projet, id_modele, date_debut, date_fin, liste_gestionnaires, code=None, budget_heures=None, statut_projet="EN_ATTENTE"):
     code = valider_code_et_budget(code, budget_heures)
+    valider_statut_projet(statut_projet)
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
 
     try:
 
         requete_projet = """
-            INSERT INTO PROJET (code, nom, description_projet, est_template, budget_heures, date_debut, date_fin)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO PROJET (code, nom, description_projet, est_template, budget_heures, date_debut, date_fin, statut_projet)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
-        valeurs_projet = (code, nom, description_projet, 0, budget_heures, date_debut, date_fin)
+        valeurs_projet = (code, nom, description_projet, 0, budget_heures, date_debut, date_fin, statut_projet)
         curseur.execute(requete_projet, valeurs_projet)
 
         # Récupérer l'ID du projet qui vient d'être créé
@@ -175,6 +183,17 @@ def chercher_list_modeles():
         curseur.close()
         connexion.close()
 
+
+def chercher_statuts_projets():
+    """{id_projet: statut_projet}, pour afficher l'état dans la liste des projets."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        curseur.execute("SELECT id_projet, statut_projet FROM PROJET")
+        return dict(curseur.fetchall())
+    finally:
+        curseur.close()
+        connexion.close()
 
 def chercher_projets_employe(id_employe):
     connexion = ouvrir_connexion()
@@ -440,7 +459,7 @@ def chercher_projet(id_projet):
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT nom, description_projet, budget_heures, date_debut, date_fin, code
+            SELECT nom, description_projet, budget_heures, date_debut, date_fin, code, statut_projet
             FROM PROJET WHERE id_projet = %s
         """, (id_projet,))
         projet = curseur.fetchone()
@@ -464,6 +483,7 @@ def chercher_projet(id_projet):
             "date_debut": projet[3],
             "date_fin": projet[4],
             "code": projet[5],
+            "statut": projet[6],
             "gestionnaires": gestionnaires,
             "ids_gestionnaires": ids_gestionnaires,
         }
@@ -637,6 +657,30 @@ def chercher_arborescence_taches(id_projet, id_employe=None):
         curseur.close()
         connexion.close()
 
+def formater_hhmm(valeur):
+    """MySQL renvoie les colonnes TIME en timedelta : on les affiche en HH:MM."""
+    if isinstance(valeur, timedelta):
+        minutes = int(valeur.total_seconds()) // 60
+        return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return valeur.strftime("%H:%M")
+
+def verifier_chevauchement(curseur, id_utilisateur, jour, heure_debut, heure_fin, id_saisie_exclue=None):
+    """Lève une ValueError si la plage recouvre une autre saisie du même employé, le même jour.
+    Deux plages qui se touchent (9 h - 11 h, puis 11 h - 12 h) sont acceptées."""
+    requete = """
+        SELECT heure_debut, heure_fin FROM SAISIE_TEMPS
+        WHERE id_utilisateur = %s AND date_saisie = %s
+          AND heure_debut < %s AND heure_fin > %s
+    """
+    params = [id_utilisateur, jour, heure_fin, heure_debut]
+    if id_saisie_exclue is not None:          # en modification, on ne se compare pas à soi-même
+        requete += " AND id_saisie <> %s"
+        params.append(id_saisie_exclue)
+    curseur.execute(requete, params)
+    autre = curseur.fetchone()
+    if autre is not None:
+        raise ValueError(f"Cette plage chevauche une saisie existante ({formater_hhmm(autre[0])} - {formater_hhmm(autre[1])}).")
+
 def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin, heures, commentaire = None):
     """Enregistre une saisie d'heures. Les heures réelles de la tâche sont ajoutées à l'approbation.
     Retourne True si la saisie est après la date de fin prévue de la tâche (tâche en retard)."""
@@ -648,16 +692,19 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
     try:
         # La tâche doit être assignée à l'utilisateur et ne pas être terminée
         curseur.execute("""
-            SELECT t.statut_tache, t.date_debut, t.date_fin FROM TACHE t
+            SELECT t.statut_tache, t.date_debut, t.date_fin, p.statut_projet FROM TACHE t
             JOIN AFFECTATION a ON a.id_tache = t.id_tache
+            JOIN PROJET p ON p.id_projet = t.id_projet
             WHERE t.id_tache = %s AND a.id_utilisateur = %s
         """, (id_tache, id_utilisateur))
         ligne = curseur.fetchone()
         if ligne is None:
             raise ValueError("Cette tâche ne vous est pas assignée.")
-        statut, date_debut, date_fin = ligne
+        statut, date_debut, date_fin, statut_projet = ligne
         if statut == "TERMINEE":
             raise ValueError("Impossible de saisir des heures sur une tâche terminée.")
+        if statut_projet == "COMPLETE":
+            raise ValueError("Ce projet est complété : il n'accepte plus de saisies d'heures.")
 
         # Dates : pas dans le futur, pas avant le début de la tâche.
         # Après la date de fin prévue, c'est accepté (la tâche est en retard) : l'interface avertit.
@@ -666,6 +713,8 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
         if date_debut and jour < date_debut:
             raise ValueError(f"Cette tâche ne commence que le {date_debut} : impossible de saisir des heures avant.")
         en_retard = bool(date_fin and jour > date_fin)
+
+        verifier_chevauchement(curseur, id_utilisateur, jour, heure_debut, heure_fin)
 
         curseur.execute("""
             INSERT INTO SAISIE_TEMPS (id_utilisateur, id_tache, date_saisie, heure_debut, heure_fin, heures, commentaire)
@@ -768,26 +817,31 @@ def modifier_saisie(id_saisie, id_utilisateur, jour, heure_debut, heure_fin, heu
 
         try:
             curseur.execute("""
-            SELECT s.id_utilisateur, s.approuve, t.date_debut, t.statut_tache
+            SELECT s.id_utilisateur, s.approuve, t.date_debut, t.statut_tache, p.statut_projet
             FROM SAISIE_TEMPS s
             JOIN TACHE t ON t.id_tache = s.id_tache
+            JOIN PROJET p ON p.id_projet = t.id_projet
             WHERE s.id_saisie = %s
             """, (id_saisie,))
             ligne = curseur.fetchone()
 
             if ligne is None:
                 raise ValueError("Saisie introuvable")
-            id_proprietaire, approuve, date_debut, statut_tache = ligne
+            id_proprietaire, approuve, date_debut, statut_tache, statut_projet = ligne
             if id_proprietaire != id_utilisateur:
                 raise ValueError("Vous ne pouvez pas modifier les saisies des autres")
             if statut_tache == "TERMINEE":
                 raise ValueError("Impossible de modifier une saisie sur une tâche terminée.")
+            if statut_projet == "COMPLETE":
+                raise ValueError("Ce projet est complété : ses saisies ne peuvent plus être modifiées.")
             if date.today() < jour:
                 raise ValueError("Vous ne pouvez pas saisir des heures à une date future")
             if approuve:
                 raise ValueError("La saisie que vous essayez de modifier à déja été approuvé")
             if date_debut and jour < date_debut:
                 raise ValueError(f"Vous devez attendre que la tâche commence avant d'y ajouter des heures ({date_debut})")
+
+            verifier_chevauchement(curseur, id_utilisateur, jour, heure_debut, heure_fin, id_saisie_exclue=id_saisie)
 
             curseur.execute("""
             UPDATE SAISIE_TEMPS
@@ -1090,9 +1144,10 @@ def chercher_employes_gestionnaire(id_gestionnaire):
         curseur.close()
         connexion.close()
 
-def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires, id_utilisateur, est_admin, code=None, budget_heures=None):
+def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires, id_utilisateur, est_admin, code=None, budget_heures=None, statut_projet="EN_ATTENTE"):
     nom = nom.strip()
     code = valider_code_et_budget(code, budget_heures)
+    valider_statut_projet(statut_projet)
 
     if not nom or not description.strip():
         raise ValueError("Le nom et la description sont obligatoires.")
@@ -1115,10 +1170,10 @@ def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gest
 
         curseur.execute("""
             UPDATE PROJET
-            SET code = %s, nom = %s, description_projet = %s,
+            SET code = %s, nom = %s, description_projet = %s, statut_projet = %s,
                 budget_heures = %s, date_debut = %s, date_fin = %s
             WHERE id_projet = %s
-        """, (code, nom, description, budget_heures, date_debut, date_fin, id_projet))
+        """, (code, nom, description, statut_projet, budget_heures, date_debut, date_fin, id_projet))
 
         curseur.execute(
             "DELETE FROM PROJET_GESTIONNAIRE WHERE id_projet = %s",
@@ -1153,7 +1208,12 @@ def supprimer_projet(id_projet, id_utilisateur, est_admin):
         verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet)
 
         # Protection (énoncé 2.1) : un projet actif ne peut pas être supprimé.
-        # Actif = au moins une tâche qui n'est pas terminée.
+        curseur.execute("SELECT statut_projet FROM PROJET WHERE id_projet = %s", (id_projet,))
+        ligne = curseur.fetchone()
+        if ligne is not None and ligne[0] == "ACTIF":
+            raise ValueError("Ce projet est à l'état « Actif » : il ne peut pas être supprimé.\n"
+                             "Passez-le à « Complété » ou « En attente » d'abord.")
+        # Il ne doit pas non plus rester de tâche non terminée.
         curseur.execute("""
             SELECT COUNT(*) FROM TACHE
             WHERE id_projet = %s AND statut_tache <> 'TERMINEE'
