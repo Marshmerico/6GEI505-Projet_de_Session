@@ -64,17 +64,29 @@ class CompteVerrouilleError(Exception):
 
 MAX_ECHECS = 3
 
-def inserer_projer_avec_gestionnaires(nom, description_projet, id_modele, date_debut, date_fin, liste_gestionnaires):
+FORMAT_CODE_PROJET = r"[A-Z0-9-]{2,20}"
+
+def valider_code_et_budget(code, budget_heures):
+    """Code : 2 à 20 caractères (lettres, chiffres, tirets), mis en majuscules. Budget : plus de 0 h."""
+    code = (code or "").strip().upper()
+    if not re.fullmatch(FORMAT_CODE_PROJET, code):
+        raise ValueError("Le code du projet doit contenir 2 à 20 caractères : lettres, chiffres ou tirets (ex. LAG-001).")
+    if budget_heures is None or budget_heures <= 0:
+        raise ValueError("Le budget d'heures doit être plus grand que 0.")
+    return code
+
+def inserer_projer_avec_gestionnaires(nom, description_projet, id_modele, date_debut, date_fin, liste_gestionnaires, code=None, budget_heures=None):
+    code = valider_code_et_budget(code, budget_heures)
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
 
     try:
 
         requete_projet = """
-            INSERT INTO PROJET (nom, description_projet, est_template, date_debut, date_fin)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO PROJET (code, nom, description_projet, est_template, budget_heures, date_debut, date_fin)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
         """
-        valeurs_projet = (nom, description_projet, 0, date_debut, date_fin)
+        valeurs_projet = (code, nom, description_projet, 0, budget_heures, date_debut, date_fin)
         curseur.execute(requete_projet, valeurs_projet)
 
         # Récupérer l'ID du projet qui vient d'être créé
@@ -428,7 +440,7 @@ def chercher_projet(id_projet):
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT nom, description_projet, budget_heures, date_debut, date_fin
+            SELECT nom, description_projet, budget_heures, date_debut, date_fin, code
             FROM PROJET WHERE id_projet = %s
         """, (id_projet,))
         projet = curseur.fetchone()
@@ -451,6 +463,7 @@ def chercher_projet(id_projet):
             "budget_heures": projet[2],
             "date_debut": projet[3],
             "date_fin": projet[4],
+            "code": projet[5],
             "gestionnaires": gestionnaires,
             "ids_gestionnaires": ids_gestionnaires,
         }
@@ -1077,8 +1090,9 @@ def chercher_employes_gestionnaire(id_gestionnaire):
         curseur.close()
         connexion.close()
 
-def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires, id_utilisateur, est_admin):
+def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gestionnaires, id_utilisateur, est_admin, code=None, budget_heures=None):
     nom = nom.strip()
+    code = valider_code_et_budget(code, budget_heures)
 
     if not nom or not description.strip():
         raise ValueError("Le nom et la description sont obligatoires.")
@@ -1101,10 +1115,10 @@ def modifier_projet(id_projet, nom, description, date_debut,date_fin, liste_gest
 
         curseur.execute("""
             UPDATE PROJET
-            SET nom = %s, description_projet = %s,
-                date_debut = %s, date_fin = %s
+            SET code = %s, nom = %s, description_projet = %s,
+                budget_heures = %s, date_debut = %s, date_fin = %s
             WHERE id_projet = %s
-        """, (nom, description, date_debut, date_fin, id_projet))
+        """, (code, nom, description, budget_heures, date_debut, date_fin, id_projet))
 
         curseur.execute(
             "DELETE FROM PROJET_GESTIONNAIRE WHERE id_projet = %s",
@@ -1137,6 +1151,18 @@ def supprimer_projet(id_projet, id_utilisateur, est_admin):
 
     try:
         verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet)
+
+        # Protection (énoncé 2.1) : un projet actif ne peut pas être supprimé.
+        # Actif = au moins une tâche qui n'est pas terminée.
+        curseur.execute("""
+            SELECT COUNT(*) FROM TACHE
+            WHERE id_projet = %s AND statut_tache <> 'TERMINEE'
+        """, (id_projet,))
+        nb_non_terminees = curseur.fetchone()[0]
+        if nb_non_terminees > 0:
+            raise ValueError(
+                f"Ce projet est actif : {nb_non_terminees} tâche(s) ne sont pas terminées.\n"
+                "Terminez ou supprimez ces tâches avant de supprimer le projet.")
 
         #enelver les liens
         curseur.execute("""

@@ -47,6 +47,7 @@ GRANT ALL PRIVILEGES ON uqac_gestion_projets_db.* TO 'lag_app'@'localhost';
 
 CREATE TABLE IF NOT EXISTS PROJET (
     id_projet int AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(20) NULL UNIQUE,
     nom VARCHAR(100) NOT NULL UNIQUE,
     description_projet TEXT,
     est_template BOOLEAN,
@@ -133,6 +134,7 @@ CALL ajouter_colonne_si_absente('TACHE', 'heures_totales', 'DECIMAL(10, 2) NOT N
 CALL ajouter_colonne_si_absente('TACHE', 'commentaires', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'approuve', 'BOOLEAN NOT NULL DEFAULT FALSE');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'commentaire', 'TEXT NULL');
+CALL ajouter_colonne_si_absente('PROJET', 'code', 'VARCHAR(20) NULL UNIQUE');
 
 DROP PROCEDURE ajouter_colonne_si_absente;
 
@@ -141,6 +143,11 @@ INSERT IGNORE INTO PROJET (nom, description_projet, est_template, budget_heures,
 ('Gestion Employés PyQt', 'Développement de l''interface de gestion des employés et des temps de travail avec PyQt6 et MySQL.', 0, 120.50, '2026-11-15', '2026-12-15'),
 ('Système Surveillance Réseau', 'Application modulaire de capture vidéo et de notifications d''alerte par e-mail sans OpenCV.', 0, 85.00, '2026-11-20', '2026-12-30'),
 ('Portail de Suivi de Projet', 'Plateforme collaborative de suivi des tâches et des livrables pour l''équipe de développement.', 0, 150.00, '2026-12-01', '2027-01-31');
+
+-- Codes des projets de démonstration (seulement s'ils n'en ont pas encore)
+UPDATE PROJET SET code = 'GEP-001' WHERE nom = 'Gestion Employés PyQt' AND code IS NULL;
+UPDATE PROJET SET code = 'SSR-001' WHERE nom = 'Système Surveillance Réseau' AND code IS NULL;
+UPDATE PROJET SET code = 'PSP-001' WHERE nom = 'Portail de Suivi de Projet' AND code IS NULL;
 
 -- 2. Association des projets aux vrais gestionnaires (Louise Villeneuve et Pierre Tremblay) de manière sécurisée
 INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES 

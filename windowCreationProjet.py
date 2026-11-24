@@ -9,7 +9,8 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QMessageBox,
-    QTextEdit
+    QTextEdit,
+    QDoubleSpinBox,
 )
 from PyQt6.QtCore import QDate, Qt, pyqtSignal
 
@@ -27,7 +28,7 @@ class WindowCreationProjet(QWidget):
         self.id_utilisateur = id_utilisateur
         self.role = role
         self.setWindowTitle("Création d'un projet")
-        self.setFixedSize(400, 500)
+        self.setFixedSize(400, 570)
 
         disposition = QVBoxLayout(self)
 
@@ -37,8 +38,15 @@ class WindowCreationProjet(QWidget):
         disposition.addWidget(titre)
 
         self.formulaire = QFormLayout()
+        self.CodeEdit = QLineEdit()
+        self.CodeEdit.setPlaceholderText("ex. LAG-001")
+        self.CodeEdit.setMaxLength(20)
         self.NomEdit = QLineEdit()
         self.DescriptionEdit = QTextEdit()
+        self.BudgetEdit = QDoubleSpinBox()
+        self.BudgetEdit.setSuffix(" h")
+        self.BudgetEdit.setMaximum(100000)
+        self.BudgetEdit.setDecimals(2)
         self.ModeleEdit = QComboBox()
         self.ModeleEdit.addItem("Aucun", None)
         for id_modele, nom_modele in chercher_list_modeles():
@@ -68,8 +76,10 @@ class WindowCreationProjet(QWidget):
         self.layoutGestionnaires = QVBoxLayout()
         self.layoutGestionnaires.addWidget(self.ChoixGestionnaire)
         
+        self.formulaire.addRow("Code :", self.CodeEdit)
         self.formulaire.addRow("Nom :", self.NomEdit)
         self.formulaire.addRow("Description :", self.DescriptionEdit)
+        self.formulaire.addRow("Budget d'heures :", self.BudgetEdit)
         self.formulaire.addRow("Modèle :", self.ModeleEdit)           
         self.formulaire.addRow("Date de début : ", self.dateDeDebut)
         self.formulaire.addRow("Date de fin : ", self.dateDeFin)
@@ -104,8 +114,10 @@ class WindowCreationProjet(QWidget):
                 self.boutonCreer.setEnabled(False)
                 return
 
+            self.CodeEdit.setText(projet["code"] or "")
             self.NomEdit.setText(projet["nom"])
             self.DescriptionEdit.setPlainText(projet["description"] or "")
+            self.BudgetEdit.setValue(float(projet["budget_heures"] or 0))
 
             self.dateDeDebut.setMinimumDate(QDate(1752, 9, 14))
             self.dateDeFin.setMinimumDate(QDate(1752, 9, 14))
@@ -178,8 +190,10 @@ class WindowCreationProjet(QWidget):
             combo.blockSignals(False)
 
     def creer(self):
+        code = self.CodeEdit.text().strip()
         nom = self.NomEdit.text().strip()
         description = self.DescriptionEdit.toPlainText().strip()
+        budget = self.BudgetEdit.value()
         id_modele = self.ModeleEdit.currentData()
 
         if not nom or not description:
@@ -207,17 +221,19 @@ class WindowCreationProjet(QWidget):
                 inserer_projer_avec_gestionnaires(
                     nom, description, id_modele,
                     date_debut.toPyDate(), date_fin.toPyDate(),
-                    gestionnaires_choisis
+                    gestionnaires_choisis,
+                    code=code, budget_heures=budget
                 )
             else:
                 modifier_projet(
                     self.id_projet, nom, description,
                     date_debut.toPyDate(), date_fin.toPyDate(),
                     gestionnaires_choisis,
-                    self.id_utilisateur, self.role == Role.Admin
+                    self.id_utilisateur, self.role == Role.Admin,
+                    code=code, budget_heures=budget
                 )
         except ProjetExistantError:
-            QMessageBox.warning(self, "Erreur", f"Un projet nommé '{nom}' existe déjà.")
+            QMessageBox.warning(self, "Erreur", f"Un projet utilise déjà ce nom ('{nom}') ou ce code ('{code.upper()}').")
             return
         except ValueError as e:
             QMessageBox.warning(self, "Erreur", str(e))
@@ -226,8 +242,9 @@ class WindowCreationProjet(QWidget):
             QMessageBox.critical(self, "Erreur base de données", str(e))
             return
 
+        action = "créé" if self.id_projet is None else "modifié"
         QMessageBox.information(self, "Succès",
-            f"Le projet '{nom}' a été créé avec {len(gestionnaires_choisis)} gestionnaire(s).")
+            f"Le projet '{nom}' a été {action} avec {len(gestionnaires_choisis)} gestionnaire(s).")
         self.projet_cree.emit()
         self.close()
 

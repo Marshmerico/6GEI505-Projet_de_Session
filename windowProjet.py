@@ -18,6 +18,7 @@ from role import Role
 from dialogArborescence import DialogArborescence
 from statuts import STATUTS
 from dialogCommentaires import DialogCommentaire
+from dialogSuiviHeures import DialogSuiviHeures
 from alerte import Alerte
 
 
@@ -155,6 +156,7 @@ class WindowProjet(QWidget):
         self.projet_gestionnaires = QLabel("-")
         self.projet_gestionnaires.setWordWrap(True)
         self.projet_dates = QLabel("-")
+        self.projet_code = QLabel("-")
         self.projet_budget = QLabel("-")
         self.projet_description = QLabel("-")
         self.projet_description.setWordWrap(True)
@@ -162,6 +164,7 @@ class WindowProjet(QWidget):
         info_projet = QFormLayout()
         info_projet.setContentsMargins(10, 10, 10, 10)
         info_projet.setHorizontalSpacing(25)
+        info_projet.addRow("Code :", self.projet_code)
         info_projet.addRow("Gestionnaire(s) :", self.projet_gestionnaires)
         info_projet.addRow("Dates :", self.projet_dates)
         info_projet.addRow("Budget :", self.projet_budget)
@@ -178,6 +181,11 @@ class WindowProjet(QWidget):
 
 
         boutons = QHBoxLayout()
+        # Tableau de bord estimé vs réel (gestionnaire et admin)
+        self.bouton_suivi = QPushButton("Suivi des heures")
+        self.bouton_suivi.clicked.connect(self.ouvrir_suivi_heures)
+        self.bouton_suivi.setVisible(role != Role.Employé)
+        boutons.addWidget(self.bouton_suivi)
         boutons.addStretch()
 
     
@@ -217,6 +225,7 @@ class WindowProjet(QWidget):
       else:
           self.projet_budget.setText("-")
       self.projet_description.setText(projet["description"] or "-")
+      self.projet_code.setText(projet["code"] or "-")
       peut_modifier = self.role == Role.Admin or (
             self.role == Role.Gestionnaire and self.id_utilisateur in projet["ids_gestionnaires"]
       )
@@ -386,6 +395,12 @@ class WindowProjet(QWidget):
             if col is not colonne_active:
                 col.clearSelection()
                 col.setCurrentItem(None)
+
+    def ouvrir_suivi_heures(self):
+        if self.id_projet is None:
+            return
+        dialogue = DialogSuiviHeures(self.id_projet, parent=self)
+        dialogue.exec()
 
     def ouvrir_commentaires(self):
         if self.id_tache_selectionnee is None:
