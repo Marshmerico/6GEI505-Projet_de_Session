@@ -35,7 +35,6 @@ class DialogSuiviHeures(QDialog):
         self.resize(820, 620)
         layout = QVBoxLayout(self)
 
-        # --- Préparer les tâches et leurs enfants ---
         taches = {}
         enfants = {}
         for id_tache, id_parent, titre, statut, prevues, reelles, d_debut, d_fin in lignes:
@@ -84,11 +83,9 @@ class DialogSuiviHeures(QDialog):
         note.setStyleSheet("font-style: italic;")
         layout.addWidget(note)
 
-        # --- Détail par tâche (hiérarchie) ---
         arbre = QTreeWidget()
         arbre.setHeaderLabels(["Tâche", "Statut", "Prévues", "Sous-tâches", "Réelles", "Écart", "%"])
-        # Colonne « Tâche » : prend toute la place restante ; colonnes de chiffres : juste la largeur utile.
-        # Ainsi tout tient dans la fenêtre, sans barre de défilement horizontale.
+
         entete = arbre.header()
         entete.setStretchLastSection(False)
         entete.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
