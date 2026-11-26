@@ -25,7 +25,7 @@ from PyQt6.QtGui import QTextCharFormat, QColor
 from datetime import date, timedelta, datetime
 from role import Role
 from html import escape
-from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, chercher_saisies_en_attente, approuver_saisie, modifier_saisie, supprimer_saisie
+from database import chercher_projets_employe, chercher_taches_saisissables, ajouter_saisie_temps, chercher_saisies_semaine, chercher_saisies_en_attente, approuver_saisie, refuser_saisie, modifier_saisie, supprimer_saisie
 
 
 def formater_heure(valeur):
@@ -186,20 +186,25 @@ class WindowFeuilleDeTemps(QMainWindow):
             infobulle = "\n\n".join(
                 f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)\n"
                 f"Tâche : {titre}\nProjet : {projet}\n"
-                f"Statut : {'Approuvée' if approuve else 'En attente'}"
+                f"Statut : {'Refusée' if refuse else 'Approuvée' if approuve else 'En attente'}"
                 + (f"\nCommentaire : {commentaire}" if commentaire else "")
-                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies
+                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire, refuse in saisies
             )
 
             if self.vueRole:
-                # Vue du gestionnaire : vert = approuvée, rouge = en attente (Simon, #38)
+                # Vue du gestionnaire : vert = approuvée, rouge = refusée, gris = en attente (Simon, #38)
                 lignes = []
-                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies:
-                    couleur = "#008000" if approuve else "#FF0000"
+                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire, refuse in saisies:
                     texte = f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)<br>{escape(titre)}"
                     if commentaire:
                         texte += f"<br><i>« {escape(commentaire)} »</i>"
-                    lignes.append(f"<span style='color: {couleur}'>{texte}</span>")
+                    if refuse:
+                        texte = f"<span style='color: #FF0000'>{texte}</span>"
+                    elif approuve:
+                        texte = f"<span style='color: #008000'>{texte}</span>" 
+                    lignes.append(texte)
+
+
                 etiquette = QLabel("<br><br>".join(lignes))
                 etiquette.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
                 etiquette.setWordWrap(True)
@@ -207,7 +212,7 @@ class WindowFeuilleDeTemps(QMainWindow):
                 self.tableau.setCellWidget(0, i, etiquette)
             else:
                 textes = []
-                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire in saisies:
+                for id_saisie, _jour, debut, fin, heures, titre, projet, approuve, commentaire, refuse in saisies:
                     texte = f"{formater_heure(debut)} - {formater_heure(fin)} ({float(heures):g} h)\n{titre}"
                     if commentaire:
                         texte += f"\n« {commentaire} »"
@@ -223,7 +228,7 @@ class WindowFeuilleDeTemps(QMainWindow):
 
     def ajuster_hauteur(self):
         """La rangée prend la hauteur de son contenu (au moins la hauteur visible du tableau)."""
-        hauteur_min = 230
+        hauteur_min = 255
         if self.vueRole:
             hauteur = hauteur_min
             for i in range(7):
@@ -259,7 +264,7 @@ class WindowFeuilleDeTemps(QMainWindow):
         self.popupModifierSaisie(saisie)
         
     def popupModifierSaisie(self, saisie):
-        id_saisie, jour, debut, fin, heures, titre, projet, approuve, commentaire = saisie
+        id_saisie, jour, debut, fin, heures, titre, projet, approuve, commentaire, refuse = saisie
 
         fenetre = QDialog(self)
         fenetre.setWindowTitle("Modifier ou supprimer une saisie")
@@ -542,32 +547,119 @@ class WindowFeuilleDeTemps(QMainWindow):
         disposition.addWidget(liste)
         self.remplirListeSaisies(liste)
 
-        def approuver():
-            nb = 0
+        etat = {"refus": False}  #Pour changer entre modes (mode approbation et mode refus)
+
+        def ids_checked():
+            ids = []
             for i in range(liste.count()):
                 item = liste.item(i)
                 if bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable) and item.checkState() == Qt.CheckState.Checked:
-                    try:
-                        if approuver_saisie(item.data(Qt.ItemDataRole.UserRole), self.id_approbateur,
-                                            self.role == Role.Admin):
-                            nb += 1
-                    except ValueError as e:
-                        QMessageBox.warning(fenetre, "Approbation", str(e))
-            if nb == 0:
-                QMessageBox.information(fenetre, "Approbation", "Veuillez cocher au moins un élément")
+                    ids.append(item.data(Qt.ItemDataRole.UserRole))
+            return ids
+
+        def decocher_tout():
+            for i in range (liste.count()):
+                item = liste.item(i)
+                if bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable):
+                    item.setCheckState(Qt.CheckState.Unchecked) 
+
+        def appliquer(ids):
+            """Appliquer les changements (refus ou approbation)"""
+            action = refuser_saisie if etat["refus"] else approuver_saisie
+            titre = "Refus" if etat["refus"] else "Approbation"
+            for id_saisie in ids:
+                try:
+                    action(id_saisie, self.id_approbateur, self.role == Role.Admin)
+                except ValueError as e:
+                    QMessageBox.warning(fenetre, titre, str(e))
             self.remplirListeSaisies(liste)
             self.afficherSemaine()
+            mettre_a_jour_bouton()
 
-        boutonApprouver = QPushButton("Approuver la sélection")
-        boutonApprouver.clicked.connect(approuver)
+        def mettre_a_jour():
+            if etat["refus"]:
+                boutonMode.setText("Mode approbation")
+                boutonAction.setText("Refuser la sélection")
+                boutonAction.setStyleSheet("background-color: #FFCDD2; color: #FF0000; border:1px solid #FF0000; font-weight: bold;")
+                liste.setStyleSheet("QListWidget {color: #FF0000;}")
+            else:
+                boutonMode.setText("Mode refus")
+                boutonAction.setText("Approuver la sélection")
+                boutonAction.setStyleSheet("")
+                liste.setStyleSheet("")
+
+        def action():
+            ids = ids_checked()
+            if not ids:
+                QMessageBox.information(fenetre, "Refus" if etat ["refus"] else "Approbation", "Veuillez cocher au moins un élément.")
+                return
+            if etat["refus"]:
+                n = len(ids)
+                reponse = QMessageBox.question(
+                    fenetre, "Refuser la sélection",
+                    f"Êtes-vous sûr de refuser {n} saisie{'s' if n > 1 else ''} ?\n"
+                    f"{'Elles ne seront' if n>1 else 'Elle ne sera'} plus affichée{'s' if n>1 else''} dans la fenêtre de validation.",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                if reponse !=QMessageBox.StandardButton.Yes:
+                    return
+            appliquer(ids)
+
+        def changerMode(checked):
+            """Changer le mode lorsqu'on clique sur le bouton"""
+            ids = ids_checked()
+            if ids:
+                n = len(ids)
+                plusieurs = n > 1
+                participe = "refusée" if etat["refus"] else "approuvée"
+                texte = (f"{n} saisie{'s' if plusieurs else ''} cochée{'s' if plusieurs else ''} {'seront' if plusieurs else 'sera'} {participe}{'s' if plusieurs else''}.")
+                if etat["refus"]:
+                    texte += f"\n{'Elles ne seront' if plusieurs else 'Elle ne sera'} plus affichée{'s' if plusieurs else''} dans la validation."
+                boite = QMessageBox(fenetre)
+                boite.setIcon(QMessageBox.Icon.Question)
+                boite.setWindowTitle("Changement de mode")
+                boite.setText(texte)
+                boite.setInformativeText("Voulez-vous enregistrer les modifications ou ignorer la sélection?")
+                boutonEnregistrer = boite.addButton("Enregistrer", QMessageBox.ButtonRole.AcceptRole)
+                boutonIgnorer = boite.addButton("Ignorer", QMessageBox.ButtonRole.DestructiveRole)
+                BoutonAnnuler = boite.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
+                boite.setEscapeButton(BoutonAnnuler)
+                boite.exec()
+                choix = boite.clickedButton()
+                if choix is boutonEnregistrer:
+                    appliquer(ids)
+                elif choix is boutonIgnorer:
+                    decocher_tout()
+                else:
+                    boutonMode.setChecked(not checked)
+                    return
+
+            etat["refus"] = checked
+            mettre_a_jour()
+
+        def mettre_a_jour_bouton():
+            boutonAction.setDefault(len(ids_checked()) > 0)
+
+        boutonMode = QPushButton("Mode refus")
+        boutonMode.setCheckable(True)
+        boutonMode.setAutoDefault(False)
+        boutonMode.setStyleSheet("QPushButton:checked {background-color: #FFCDD2; color: #FF0000;border: 1px solid #FF0000; font-weight: bold;}")
+        boutonMode.clicked.connect(changerMode)
+        
+        boutonAction = QPushButton("Approuver la sélection")
+        boutonAction.setAutoDefault(False)
+        boutonAction.clicked.connect(action)
 
         boutonFermer = QPushButton("Fermer")
+        boutonFermer.setAutoDefault(False)
         boutonFermer.clicked.connect(fenetre.accept)
 
         boutons = QHBoxLayout()
-        boutons.addWidget(boutonApprouver)
+        boutons.addWidget(boutonMode)
+        boutons.addStretch()
+        boutons.addWidget(boutonAction)
         boutons.addWidget(boutonFermer)
         disposition.addLayout(boutons)
+        liste.itemChanged.connect(mettre_a_jour_bouton)
         fenetre.exec()
 
     def showEvent(self, event):

@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS SAISIE_TEMPS (
     heure_fin TIME NOT NULL,
     heures DECIMAL (10,2) NOT NULL,
     approuve BOOLEAN NOT NULL DEFAULT FALSE,
+    refuse BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (id_utilisateur) REFERENCES UTILISATEUR(id_utilisateur),
     FOREIGN KEY (id_tache) REFERENCES TACHE(id_tache) ON DELETE CASCADE
 );
@@ -134,6 +135,7 @@ CALL ajouter_colonne_si_absente('TACHE', 'date_fin', 'DATE');
 CALL ajouter_colonne_si_absente('TACHE', 'heures_totales', 'DECIMAL(10, 2) NOT NULL DEFAULT 0');
 CALL ajouter_colonne_si_absente('TACHE', 'commentaires', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'approuve', 'BOOLEAN NOT NULL DEFAULT FALSE');
+CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'refuse', 'BOOLEAN NOT NULL DEFAULT FALSE');
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'commentaire', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('PROJET', 'code', 'VARCHAR(20) NULL UNIQUE');
 CALL ajouter_colonne_si_absente('PROJET', 'statut_projet', 'VARCHAR(20) NOT NULL DEFAULT ''EN_ATTENTE''');
