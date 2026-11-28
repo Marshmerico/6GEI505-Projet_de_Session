@@ -9,10 +9,12 @@
     QAbstractItemView,
     QListWidgetItem,
     QMessageBox,
-    QGroupBox
+    QGroupBox,
+    QDialog,
+    QSpinBox
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
-from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache, chercher_details_tache, chercher_arborescence_taches, supprimer_tache_et_sous_tache, tache_a_sous_taches
+from database import chercher_projet, chercher_taches_projet, chercher_taches_employe, modifier_statut_tache, chercher_details_tache, chercher_arborescence_taches, supprimer_tache_et_sous_tache, tache_a_sous_taches, modifier_wip_projet, compter_wip_colonne
 from windowCreationTache import WindowCreationTache
 from role import Role
 from dialogArborescence import DialogArborescence
@@ -81,11 +83,36 @@ class WindowProjet(QWidget):
         header.addSpacing(self.bouton_nouvelle_tache.sizeHint().width())
 
         self.colonnes = {}
+        self.wip_max = {"ACTIVE" : 3, "REVISION" : 3}
+        self.labels_wip = {}
+        self.boutons_wip = {}
         kanban = QHBoxLayout()
 
         for code, nom in STATUTS.items():
+            entete_colonne = QHBoxLayout()
+            entete_colonne.setContentsMargins(0, 0, 0, 0)
+            entete_colonne.setSpacing(6)
+            entete_colonne.addStretch()
+            
             titre = QLabel(nom)
-            titre.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            titre.setFixedHeight(22)
+            entete_colonne.addWidget(titre)
+
+            if code in self.wip_max:
+                label_wip = QLabel(f"0/{self.wip_max[code]}")
+                label_wip.setFixedHeight(22)
+                self.labels_wip[code] = label_wip
+                entete_colonne.addWidget(label_wip)
+
+                btn_wip = QPushButton("⚙")
+                btn_wip.setObjectName("boutonWip")
+                btn_wip.setFixedSize(22, 22)
+                btn_wip.setToolTip(f"Modifier la limite WIP ({nom})")
+                btn_wip.clicked.connect(lambda _, c=code, n=nom: self.modifier_wip(c, n))
+                self.boutons_wip[code] = btn_wip
+                entete_colonne.addWidget(btn_wip)
+
+            entete_colonne.addStretch()
 
             liste = ColonneKanban(code)
             liste.tache_deplacee.connect(self.changer_statut)
@@ -94,7 +121,7 @@ class WindowProjet(QWidget):
             self.colonnes[code] = liste
             liste.setFixedHeight(250)
             colonne = QVBoxLayout()
-            colonne.addWidget(titre)
+            colonne.addLayout(entete_colonne)
             colonne.addWidget(liste)
             colonne.addStretch()
             kanban.addLayout(colonne)
@@ -214,6 +241,10 @@ class WindowProjet(QWidget):
       self.pile = []
       self.id_tache_parente = None
       projet = chercher_projet(id_projet)
+      self.wip_max = {
+          "ACTIVE": projet.get("wip_max_active") or 3,
+          "REVISION" : projet.get("wip_max_revision") or 3,
+      }
       if projet is None:
           return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
@@ -239,6 +270,9 @@ class WindowProjet(QWidget):
         self.bouton_nouvelle_tache.setVisible(peut_modifier)
         self.bouton_modifier.setVisible(peut_modifier)
         self.bouton_supprimer.setVisible(peut_modifier)
+        
+        for btn in self.boutons_wip.values():
+            btn.setVisible(peut_modifier)
 
         if peut_modifier:
             mode = QAbstractItemView.DragDropMode.DragDrop
@@ -279,8 +313,76 @@ class WindowProjet(QWidget):
             self.colonnes.get(statut, self.colonnes["EN_ATTENTE"]).addItem(item)
         self.afficher_tache(None)
         self.mettre_a_jour_titre()
+        self.mettre_a_jour_wip()
 
-        
+    def mettre_a_jour_wip(self):
+        for code, max_val in self.wip_max.items():
+            if self.id_projet is not None:
+                nb_actuel = compter_wip_colonne(self.id_projet, code, self.id_tache_parente)
+            else:
+                nb_actuel = self.colonnes[code].count()
+
+            label = self.labels_wip[code]
+            label.setText(f"{nb_actuel}/{max_val}")
+            if nb_actuel > max_val:
+                label.setStyleSheet("color: #c0392b; font-weight: bold;")
+            elif nb_actuel == max_val:
+                label.setStyleSheet("color: #d35400; font-weight: bold;")
+            else:
+                label.setStyleSheet("")
+
+    def modifier_wip(self, code_statut, nom_colonne):
+        dialogue = QDialog(self)
+        dialogue.setWindowTitle("Limite WIP")
+        dialogue.setMinimumWidth(340)
+
+        layout = QVBoxLayout(dialogue)
+        layout.setSpacing(12)
+
+        label = QLabel(f"Nombre maximum de tâches pour « {nom_colonne} » :")
+        layout.addWidget(label)
+
+        spin = QSpinBox()
+        spin.setRange(1, 99)
+        spin.setValue(self.wip_max[code_statut])
+        spin.selectAll()
+        layout.addWidget(spin)
+
+        boutons = QHBoxLayout()
+        btn_annuler = QPushButton("Annuler")
+        btn_enregistrer = QPushButton("Enregistrer")
+        btn_enregistrer.setDefault(True)
+
+        btn_annuler.clicked.connect(dialogue.reject)
+        btn_enregistrer.clicked.connect(dialogue.accept)
+
+        boutons.addWidget(btn_annuler, 1)
+        boutons.addWidget(btn_enregistrer, 1)
+        layout.addLayout(boutons)
+
+        if dialogue.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        valeur = spin.value()
+        nouveau_wip = dict(self.wip_max)
+        nouveau_wip[code_statut] = valeur
+
+        if self.id_projet is not None:
+            try:
+                modifier_wip_projet(
+                    self.id_projet,
+                    nouveau_wip["ACTIVE"],
+                    nouveau_wip["REVISION"],
+                    self.id_utilisateur,
+                    self.role == Role.Admin,
+                )
+            except Exception as e:
+                QMessageBox.critical(self, "Erreur", f"La limite WIP n'a pas pu être enregistrée :\n{e}")
+                return
+
+        self.wip_max = nouveau_wip
+        self.mettre_a_jour_wip()
+
     def afficher_tache(self, item):
         colonne_source = self.sender()
         if isinstance(colonne_source, QListWidget):
@@ -341,6 +443,16 @@ class WindowProjet(QWidget):
             label_cercle.setStyleSheet("")
 
     def changer_statut(self, id_tache, statut):
+        if statut in self.wip_max:
+            limite = self.wip_max[statut]
+            if self.colonnes[statut].count() > limite:
+                QMessageBox.warning(
+                    self,
+                    "Limite WIP atteinte",
+                    f"La colonne « {STATUTS[statut]} » a déjà atteint sa limite de {limite} tâche(s).",
+                )
+                self.charger_taches()
+                return
         try:
             modifier_statut_tache(id_tache, statut, self.id_utilisateur, self.role == Role.Admin)
             self.charger_taches()

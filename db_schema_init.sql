@@ -54,7 +54,9 @@ CREATE TABLE IF NOT EXISTS PROJET (
     est_template BOOLEAN,
     budget_heures DECIMAL(10, 2),
     date_debut DATE,
-    date_fin DATE
+    date_fin DATE,
+    wip_max_active INT,
+    wip_max_revision INT
 );
 
 CREATE TABLE IF NOT EXISTS PROJET_GESTIONNAIRE (

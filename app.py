@@ -29,6 +29,15 @@ app.setStyleSheet("""
         border: 1px solid palette(mid);
         padding: 4px;
     }
+    QPushButton#boutonWip {
+        background-color: transparent;
+        border: none;
+        min-width: 22px;
+        max-width: 22px;
+        min-height: 22px;
+        max-height: 22px;
+        padding: 0px;
+    }
 """)
 
 window = WindowConnexion()

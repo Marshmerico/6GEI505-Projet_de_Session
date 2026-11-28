@@ -160,7 +160,6 @@ def chercher_list_projets():
         curseur.execute("""
             SELECT id_projet, nom
             FROM PROJET
-            WHERE COALESCE(est_template, FALSE) = FALSE
             ORDER BY nom
         """)
         return curseur.fetchall()   # [(id_projet, nom), ...]
@@ -459,7 +458,7 @@ def chercher_projet(id_projet):
     curseur = connexion.cursor()
     try:
         curseur.execute("""
-            SELECT nom, description_projet, budget_heures, date_debut, date_fin, code, statut_projet
+            SELECT nom, description_projet, budget_heures, date_debut, date_fin, code, statut_projet, wip_max_active, wip_max_revision
             FROM PROJET WHERE id_projet = %s
         """, (id_projet,))
         projet = curseur.fetchone()
@@ -484,9 +483,31 @@ def chercher_projet(id_projet):
             "date_fin": projet[4],
             "code": projet[5],
             "statut": projet[6],
+            "wip_max_active" :projet[7],
+            "wip_max_revision": projet[8],
             "gestionnaires": gestionnaires,
             "ids_gestionnaires": ids_gestionnaires,
         }
+    finally:
+        curseur.close()
+        connexion.close()
+
+def modifier_wip_projet(id_projet, wip_max_active, wip_max_revision, id_utilisateur, est_admin):
+    if wip_max_active < 1 or wip_max_revision < 1:
+        raise ValueError("La limite WIP doit être d'au moins 1.")
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        verifier_droit_projet(curseur, id_utilisateur, est_admin, id_projet)
+        curseur.execute("""
+            UPDATE PROJET
+            SET wip_max_active = %s, wip_max_revision = %s
+            WHERE id_projet = %s
+        """, (wip_max_active, wip_max_revision, id_projet))
+        connexion.commit()
+    except Exception:
+        connexion.rollback()
+        raise
     finally:
         curseur.close()
         connexion.close()
@@ -549,6 +570,23 @@ def modifier_statut_tache(id_tache, statut, id_utilisateur, est_admin):
             "UPDATE TACHE SET statut_tache = %s WHERE id_tache = %s",
             (statut, id_tache),
         )
+
+        if statut == "TERMINEE":
+            a_explorer = [id_tache]
+            while a_explorer:
+                courant = a_explorer.pop(0)
+                curseur.execute(
+                    "SELECT id_tache FROM TACHE WHERE id_tache_parente = %s",
+                    (courant,),
+                )
+                enfants = [ligne[0] for ligne in curseur.fetchall()]
+                for id_enfant in enfants:
+                    curseur.execute(
+                        "UPDATE TACHE SET statut_tache = 'TERMINEE' WHERE id_tache = %s",
+                        (id_enfant,),
+                    )
+                    a_explorer.append(id_enfant)
+
         connexion.commit()
     except Exception:
         connexion.rollback()
@@ -1329,6 +1367,34 @@ def supprimer_modele(id_modele):
     except Exception:
         connexion.rollback()
         raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+def compter_wip_colonne(id_projet, statut, id_tache_parente=None):
+    """Compte toutes les tâches d'un statut donné dans un projet (au même niveau hiérarchique),
+    indépendamment de l'assignation à un employé."""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        if id_tache_parente is None:
+            curseur.execute("""
+                SELECT COUNT(*)
+                FROM TACHE
+                WHERE id_projet = %s
+                  AND id_tache_parente IS NULL
+                  AND statut_tache = %s
+            """, (id_projet, statut))
+        else:
+            curseur.execute("""
+                SELECT COUNT(*)
+                FROM TACHE
+                WHERE id_projet = %s
+                  AND id_tache_parente = %s
+                  AND statut_tache = %s
+            """, (id_projet, id_tache_parente, statut))
+        ligne = curseur.fetchone()
+        return ligne[0] if ligne else 0
     finally:
         curseur.close()
         connexion.close()
