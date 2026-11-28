@@ -93,6 +93,14 @@ class WindowCreationTache(QWidget):
             self.DateDeFinEdit.setDate(date_fin_defaut)
 
         self.tous_les_employes = chercher_employes_actifs()
+
+        if self.id_tache_parente is not None: 
+            parent = chercher_details_tache(self.id_tache_parente)
+            ids_autorises = set(parent["ids_employes"]) if parent else set()
+            self.tous_les_employes = [
+                employe for employe in self.tous_les_employes
+                if employe[0] in ids_autorises
+            ]
         self.list_combobox_employe = []
         self.layoutEmployes = QVBoxLayout()
         self.ajouter_champ_employe()            # le premier menu

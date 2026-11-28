@@ -350,7 +350,23 @@ def approuver_compte(id_utilisateur, id_role):
             curseur.close()
             connexion.close()
 
+def verifier_affectations_sous_tache(curseur, id_tache_parente, ids_employes):
+    if id_tache_parente is None:
+        return 
 
+    curseur.execute("""
+        SELECT id_utilisateur
+        FROM AFFECTATION
+        WHERE id_tache = %s
+    """, (id_tache_parente,))
+
+    ids_autorises = {ligne[0] for ligne in curseur.fetchall()}
+
+    if not set(ids_employes).issubset(ids_autorises):
+        raise ValueError(
+            "Les employés choisis doivent être affectés à la tâche parente."
+        )
+    
 def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, heures_prevues, date_debut, date_fin, ids_employes, id_tache_parente=None):
     titre = titre.strip()
     if not ids_employes:
@@ -392,6 +408,8 @@ def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, 
 
         if curseur.fetchone() is not None:
             raise ValueError(f"Une tâche nommée « {titre} » existe déjà.")
+        
+        verifier_affectations_sous_tache(curseur, id_tache_parente, ids_employes)
 
         curseur.execute("""
             INSERT INTO TACHE (id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin)
@@ -997,13 +1015,13 @@ def modifier_tache_assignee(id_createur, est_admin, id_tache, titre, description
     curseur = connexion.cursor()
     try:
         curseur.execute(
-            "SELECT id_projet, statut_tache FROM TACHE WHERE id_tache = %s",
+            "SELECT id_projet, statut_tache, id_tache_parente FROM TACHE WHERE id_tache = %s",
             (id_tache,),
         )
         ligne = curseur.fetchone()
         if ligne is None:
             raise ValueError("Tâche introuvable.")
-        id_projet, statut_tache = ligne
+        id_projet, statut_tache, id_tache_parente = ligne
 
         if statut_tache == "TERMINEE":
             raise ValueError("Impossible de modifier une tâche terminée.")
@@ -1015,7 +1033,9 @@ def modifier_tache_assignee(id_createur, est_admin, id_tache, titre, description
             """, (id_projet, id_createur))
             if curseur.fetchone() is None:
                 raise ValueError("Seul un gestionnaire de ce projet peut y modifier des tâches.")
-
+            
+        verifier_affectations_sous_tache(curseur, id_tache_parente, ids_employes)
+        
         curseur.execute("""
             UPDATE TACHE
             SET titre = %s,
