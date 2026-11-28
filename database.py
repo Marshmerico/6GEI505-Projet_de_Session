@@ -354,9 +354,11 @@ def approuver_compte(id_utilisateur, id_role):
 def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, heures_prevues, date_debut, date_fin, ids_employes, id_tache_parente=None):
     titre = titre.strip()
     if not ids_employes:
-      raise ValueError("Veuillez choisir au moins un employé.")
+        raise ValueError("Veuillez choisir au moins un employé.")
     if not titre or len(titre) > 150:
         raise ValueError("Le nom de la tâche doit contenir entre 1 et 150 caractères.")
+    if heures_prevues is None or heures_prevues <= 0:
+        raise ValueError("Les heures prévues doivent être supérieures à 0.")
 
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -370,6 +372,27 @@ def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, 
             if curseur.fetchone() is None:
                 raise ValueError("Seul un gestionnaire de ce projet peut y créer des tâches.")
 
+        # Vérifier si une tâche porte déjà ce nom dans le projet (au même niveau hiérarchique)
+        if id_tache_parente is None:
+            curseur.execute("""
+                SELECT 1 FROM TACHE
+                WHERE id_projet = %s
+                  AND id_tache_parente IS NULL
+                  AND LOWER(TRIM(titre)) = LOWER(%s)
+                LIMIT 1
+            """, (id_projet, titre))
+        else:
+            curseur.execute("""
+                SELECT 1 FROM TACHE
+                WHERE id_projet = %s
+                  AND id_tache_parente = %s
+                  AND LOWER(TRIM(titre)) = LOWER(%s)
+                LIMIT 1
+            """, (id_projet, id_tache_parente, titre))
+
+        if curseur.fetchone() is not None:
+            raise ValueError(f"Une tâche nommée « {titre} » existe déjà.")
+
         curseur.execute("""
             INSERT INTO TACHE (id_projet, id_tache_parente, titre, description, heures_prevues, date_debut, date_fin)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -377,9 +400,9 @@ def creer_tache_assignee(id_createur, est_admin, id_projet, titre, description, 
         id_tache = curseur.lastrowid
 
         curseur.executemany("""
-          INSERT INTO AFFECTATION (id_utilisateur, id_tache) VALUES (%s, %s)
-         """, [(id_employe, id_tache) for id_employe in ids_employes])
-        
+            INSERT INTO AFFECTATION (id_utilisateur, id_tache) VALUES (%s, %s)
+        """, [(id_employe, id_tache) for id_employe in ids_employes])
+
         connexion.commit()
         return id_tache
     except Exception:

@@ -141,6 +141,9 @@ class WindowCreationTache(QWidget):
         if not nom:
             QMessageBox.warning(self, "Erreur", "Veuillez entrer le nom de la tâche.")
             return
+        if heures <= 0:
+            QMessageBox.warning(self, "Erreur", "Les heures prévues doivent être supérieures à 0.")
+            return
         if not ids_employes:
             QMessageBox.warning(self, "Erreur", "Veuillez choisir au moins un employé.")
             return
