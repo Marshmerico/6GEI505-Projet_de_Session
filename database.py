@@ -160,6 +160,7 @@ def chercher_list_projets():
         curseur.execute("""
             SELECT id_projet, nom
             FROM PROJET
+            WHERE COALESCE(est_template, FALSE) = FALSE
             ORDER BY nom
         """)
         return curseur.fetchall()   # [(id_projet, nom), ...]

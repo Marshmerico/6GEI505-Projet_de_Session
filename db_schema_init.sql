@@ -141,6 +141,8 @@ CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'refuse', 'BOOLEAN NOT NULL DEFA
 CALL ajouter_colonne_si_absente('SAISIE_TEMPS', 'commentaire', 'TEXT NULL');
 CALL ajouter_colonne_si_absente('PROJET', 'code', 'VARCHAR(20) NULL UNIQUE');
 CALL ajouter_colonne_si_absente('PROJET', 'statut_projet', 'VARCHAR(20) NOT NULL DEFAULT ''EN_ATTENTE''');
+CALL ajouter_colonne_si_absente('PROJET', 'wip_max_active', 'INT');
+CALL ajouter_colonne_si_absente('PROJET', 'wip_max_revision', 'INT');
 
 DROP PROCEDURE ajouter_colonne_si_absente;
 
@@ -158,6 +160,10 @@ UPDATE PROJET SET code = 'PSP-001' WHERE nom = 'Portail de Suivi de Projet' AND 
 -- États des projets de démonstration (seulement s'ils sont encore à l'état par défaut)
 UPDATE PROJET SET statut_projet = 'ACTIF' WHERE nom = 'Gestion Employés PyQt' AND statut_projet = 'EN_ATTENTE';
 UPDATE PROJET SET statut_projet = 'ACTIF' WHERE nom = 'Système Surveillance Réseau' AND statut_projet = 'EN_ATTENTE';
+
+-- Anciennes versions : un projet créé à partir d'un modèle était enregistré comme modèle (est_template = 1).
+-- Un vrai modèle n'a pas de dates, un projet en a toujours.
+UPDATE PROJET SET est_template = 0 WHERE est_template = 1 AND date_debut IS NOT NULL;
 
 -- 2. Association des projets aux vrais gestionnaires (Louise Villeneuve et Pierre Tremblay) de manière sécurisée
 INSERT IGNORE INTO PROJET_GESTIONNAIRE (id_projet, id_utilisateur) VALUES 
