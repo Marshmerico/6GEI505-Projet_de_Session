@@ -9,6 +9,7 @@ DB_CONFIG = {
     "user": "lag_app",
     "password": "LagApp2026!",
     "database": "uqac_gestion_projets_db",
+    "connection_timeout": 5,
 }
 
 

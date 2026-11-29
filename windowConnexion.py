@@ -5,6 +5,7 @@ from database import verifier_connexion, CompteVerrouilleError
 from windowCreationCompte import WindowCreationCompte
 from windowPrincipal import WindowPrincipal
 from role import Role
+import mysql.connector
 
 class WindowConnexion(QWidget):
     def __init__(self):
@@ -61,6 +62,11 @@ class WindowConnexion(QWidget):
              "Ce compte est verrouillé après 3 tentatives échouées.\n"
              "Contactez l'administrateur pour le débloquer.")
          return
+     except mysql.connector.Error as erreur:
+        print (erreur)
+        QMessageBox.critical(self, "Erreur", "Impossible de joindre la base de données. Vérifiez que le serveur MySQL est démarré.")
+                
+        return
 
      if utilisateur is None:
          QMessageBox.critical(self, "Erreur", "Courriel ou mot de passe incorrect.")
