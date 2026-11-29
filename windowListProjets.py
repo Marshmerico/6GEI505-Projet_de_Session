@@ -100,11 +100,12 @@ class WindowListProjets(QWidget):
             self.liste_initial_projet = chercher_projets_employe(self.id_utilisateur)
         else:
             self.liste_initial_projet = chercher_list_projets()  
+        self.statuts_projets = chercher_statuts_projets()   # lu une fois, pas à chaque touche de la recherche
         self.filter_projets(self.textbox_recherche.text())
 
     def afficher_projets(self, projets):
         self.liste_projets.clear()
-        statuts = chercher_statuts_projets()
+        statuts = self.statuts_projets
         couleurs_etat = {"ACTIF": "#43A047", "EN_ATTENTE": "#9E9E9E", "COMPLETE": "#1E88E5"}
         for id_projet, nom in projets:
             code_etat = statuts.get(id_projet)

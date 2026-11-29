@@ -241,12 +241,12 @@ class WindowProjet(QWidget):
       self.pile = []
       self.id_tache_parente = None
       projet = chercher_projet(id_projet)
+      if projet is None:
+          return
       self.wip_max = {
           "ACTIVE": projet.get("wip_max_active") or 3,
           "REVISION" : projet.get("wip_max_revision") or 3,
       }
-      if projet is None:
-          return
       self.label_titre_projet.setText(f"Projet : {projet['nom']}")
       self.projet_gestionnaires.setText(", ".join(projet["gestionnaires"]) or "Aucun")
       if projet["date_debut"] and projet["date_fin"]:

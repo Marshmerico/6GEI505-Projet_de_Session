@@ -196,18 +196,22 @@ def chercher_statuts_projets():
         curseur.close()
         connexion.close()
 
-def chercher_projets_employe(id_employe):
+def chercher_projets_employe(id_employe, sans_completes=False):
+    """Projets où l'employé a des tâches. sans_completes=True : seulement ceux où il peut encore saisir des heures."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
-        curseur.execute("""
+        requete = """
             SELECT DISTINCT p.id_projet, p.nom
             FROM PROJET p
             JOIN TACHE t       ON t.id_projet = p.id_projet
             JOIN AFFECTATION a ON a.id_tache  = t.id_tache
             WHERE a.id_utilisateur = %s
-            ORDER BY p.nom
-        """, (id_employe,))
+        """
+        if sans_completes:
+            requete += " AND p.statut_projet <> 'COMPLETE'"
+        requete += " ORDER BY p.nom"
+        curseur.execute(requete, (id_employe,))
         return curseur.fetchall()   # [(id_projet, nom), ...]
     finally:
         curseur.close()
@@ -686,23 +690,6 @@ def chercher_details_tache(id_tache):
         connexion.close()
 
 
-def ajouter_heures_tache(id_tache, heures):
-    """Ajoute des heures travaillées au total réel de la tâche (Simon, #17)."""
-    connexion = ouvrir_connexion()
-    curseur = connexion.cursor()
-    try:
-        curseur.execute(
-            "UPDATE TACHE SET heures_totales = heures_totales + %s WHERE id_tache = %s",
-            (heures, id_tache),
-        )
-        connexion.commit()
-    except Exception:
-        connexion.rollback()
-        raise
-    finally:
-        curseur.close()
-        connexion.close()
-
 def chercher_arborescence_taches(id_projet, id_employe=None):
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
@@ -752,6 +739,7 @@ def verifier_chevauchement(curseur, id_utilisateur, jour, heure_debut, heure_fin
         SELECT heure_debut, heure_fin FROM SAISIE_TEMPS
         WHERE id_utilisateur = %s AND date_saisie = %s
           AND heure_debut < %s AND heure_fin > %s
+          AND refuse = FALSE
     """
     params = [id_utilisateur, jour, heure_fin, heure_debut]
     if id_saisie_exclue is not None:          # en modification, on ne se compare pas à soi-même

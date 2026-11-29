@@ -360,9 +360,10 @@ class WindowFeuilleDeTemps(QMainWindow):
             self.afficherSemaine()
             
     def ajouterHeure(self):
-        if not chercher_projets_employe(self.id_utilisateur):
+        projets = chercher_projets_employe(self.id_utilisateur, sans_completes=True)
+        if not projets:
             QMessageBox.information(self, "Aucune tâche",
-                "Aucune tâche ne vous est assignée : vous ne pouvez pas saisir d'heures.")
+                "Aucune tâche ne vous est assignée dans un projet en cours : vous ne pouvez pas saisir d'heures.")
             return
 
         fenetre = QDialog(self)
@@ -384,7 +385,7 @@ class WindowFeuilleDeTemps(QMainWindow):
         entrerHeureFin.setDisplayFormat("HH:mm")
 
         enterProjet = QComboBox()
-        for id_projet, nom in chercher_projets_employe(self.id_utilisateur):
+        for id_projet, nom in projets:
             enterProjet.addItem(nom, id_projet)
 
         enterTache = QComboBox()
@@ -443,9 +444,11 @@ class WindowFeuilleDeTemps(QMainWindow):
         feuilleTemps.addRow("Commentaire: ", entrerCommentaire)
 
         boutonAnnuler = QPushButton("Annuler")
+        boutonAnnuler.setAutoDefault(False)
         boutonAnnuler.clicked.connect(fenetre.reject)
         feuilleTemps.addRow(boutonAnnuler)
         boutonAjouter = QPushButton("Ajouter")
+        boutonAjouter.setDefault(True)          # Entrée = Ajouter
         boutonAjouter.clicked.connect(fenetre.accept)
         feuilleTemps.addRow(boutonAjouter)
         
