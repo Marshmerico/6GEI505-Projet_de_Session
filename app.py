@@ -1,5 +1,9 @@
-from PyQt6.QtWidgets import QApplication
 from windowConnexion import WindowConnexion
+import sys
+import traceback
+import mysql.connector
+from PyQt6.QtWidgets import QApplication, QMessageBox
+
 
 
 app = QApplication([])
@@ -43,4 +47,13 @@ app.setStyleSheet("""
 window = WindowConnexion()
 window.show()
 
+def gerer_erreur(type_erreur, erreur, trace):
+    traceback.print_exception(type_erreur, erreur, trace)   
+    if isinstance(erreur, mysql.connector.Error):                             
+        message = "La connexion à la base de données est perdue. Vérifiez que le serveur MySQL est démarré"
+    else:
+        message = f"Une erreur inattendue est survenue :\n{erreur}"
+    QMessageBox.critical(None, "Erreur", message)
+
+sys.excepthook = gerer_erreur
 app.exec()
