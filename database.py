@@ -810,13 +810,13 @@ def ajouter_saisie_temps(id_utilisateur, id_tache, jour, heure_debut, heure_fin,
 
 
 def chercher_saisies_semaine(id_utilisateur, lundi, dimanche, id_gestionnaire=None):
-    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve, commentaire).
+    """Saisies de la semaine : (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve, commentaire, refuse).
     Avec id_gestionnaire : seulement les saisies sur les projets de ce gestionnaire."""
     connexion = ouvrir_connexion()
     curseur = connexion.cursor()
     try:
         requete = """
-            SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve, s.commentaire
+            SELECT s.id_saisie, s.date_saisie, s.heure_debut, s.heure_fin, s.heures, t.titre, p.nom, s.approuve, s.commentaire, s.refuse
             FROM SAISIE_TEMPS s
             JOIN TACHE  t ON t.id_tache  = s.id_tache
             JOIN PROJET p ON p.id_projet = t.id_projet
@@ -1136,6 +1136,30 @@ def approuver_saisie(id_saisie, id_approbateur, est_admin):
         connexion.close()
 
 
+def refuser_saisie(id_saisie, id_approbateur, est_admin):
+    """Refuse une saisie en attente: les saisies en attentes ne sont plus affichés dans l'approbation des heures"""
+    connexion = ouvrir_connexion()
+    curseur = connexion.cursor()
+    try:
+        # Seul le gestionnaire du projet de la tâche (ou l'admin) peut refuser
+        curseur.execute("SELECT id_tache FROM SAISIE_TEMPS WHERE id_saisie = %s", (id_saisie,))
+        ligne = curseur.fetchone()
+        if ligne is None:
+            raise ValueError("Saisie introuvable.")
+        verifier_droit_tache(curseur, id_approbateur, est_admin, ligne[0])
+
+        curseur.execute("UPDATE SAISIE_TEMPS SET refuse = TRUE WHERE id_saisie = %s AND approuve = FALSE AND refuse = FALSE", (id_saisie,))
+        modifie = curseur.rowcount == 1
+        connexion.commit()
+        return modifie
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        curseur.close()
+        connexion.close()
+
+
 def chercher_saisies_en_attente(id_utilisateur, id_gestionnaire = None):
     """Liste des saisies en attente d'approbation:
     (id_saisie, date_saisie, heure_debut, heure_fin, heures, titre_tache, nom_projet, approuve, commentaire)
@@ -1148,7 +1172,7 @@ def chercher_saisies_en_attente(id_utilisateur, id_gestionnaire = None):
         FROM SAISIE_TEMPS s
         JOIN TACHE  t ON t.id_tache  = s.id_tache
         JOIN PROJET p ON p.id_projet = t.id_projet
-        WHERE s.id_utilisateur = %s AND s.approuve = FALSE
+        WHERE s.id_utilisateur = %s AND s.approuve = FALSE AND s.refuse = FALSE
         """
         identifiant = [id_utilisateur]
         if id_gestionnaire is not None:
@@ -1169,7 +1193,7 @@ def chercher_statuts_approbation(id_gestionnaire=None):
     curseur = connexion.cursor()
     try:
         requete = """
-        SELECT s.id_utilisateur, COUNT(*), SUM(s.approuve = FALSE)
+        SELECT s.id_utilisateur, COUNT(*), SUM(s.approuve = FALSE AND s.refuse = FALSE)
         FROM SAISIE_TEMPS s
         JOIN TACHE t ON t.id_tache = s.id_tache
         """
