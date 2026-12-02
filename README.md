@@ -20,21 +20,28 @@ L'application se connecte avec le compte MySQL commun `lag_app`, créé par le s
 Les paramètres de connexion sont dans `database.py` (`DB_CONFIG`).
 
 ## Mise à jour après un `git pull`
-Réexécuter `db_schema_init.sql` au complet dans Workbench. Le script peut être relancé
-sans risque :
-- les tables existantes sont conservées (`CREATE TABLE IF NOT EXISTS`) ;
-- les colonnes ajoutées depuis sont créées automatiquement si elles manquent ;
-- les données de démonstration ne sont pas dupliquées (`INSERT IGNORE`).
+Réexécuter `db_schema_init.sql` au complet dans Workbench.
+**Attention :** le script supprime puis recrée la base `uqac_gestion_projets_db`.
+Les données locales sont remplacées par les données de démonstration.
 
-## Comptes de test
-| Courriel | Mot de passe | Rôle |
-|---|---|---|
-| `admin` | `admin` | Administrateur |
-| `gestionnaire` | `gestionnaire` | Gestionnaire (projet « Gestion Employés PyQt ») |
-| `employé` | `employé` | Employé (tâches dans 2 projets) |
-| `marie.gagnon@lag.ca`, `olivier.bouchard@lag.ca`, `sophie.cote@lag.ca`, `mathieu.lavoie@lag.ca` | `lag2026` | Employés |
+## Comptes de démonstration
+| Courriel | Mot de passe | Rôle | Particularité |
+|---|---|---|---|
+| `zachary.harvey@lag.ca` | `Lag2026!` | Administrateur |  |
+| `lucie.simard@lag.ca` | `Lag2026!` | Administrateur |  |
+| `louise.villeneuve@lag.ca` | `Lag2026!` | Gestionnaire | Projets GEP-001 et SSR-001 |
+| `pierre.tremblay@lag.ca` | `Lag2026!` | Gestionnaire | Projets GEP-001, PSL-001 et MSC-001 |
+| `marie.gagnon@lag.ca` | `Lag2026!` | Employé |  |
+| `olivier.bouchard@lag.ca` | `Lag2026!` | Employé | Saisies approuvées, en attente et refusées |
+| `sophie.cote@lag.ca` | `Lag2026!` | Employé |  |
+| `mathieu.lavoie@lag.ca` | `Lag2026!` | Employé | Saisies approuvées, en attente et refusées |
+| `antoine.girard@lag.ca` | `Lag2026!` | Employé |  |
+| `catherine.roy@lag.ca` | `Lag2026!` | Employé | Compte verrouillé (à débloquer) |
+| `julien.fortin@lag.ca` | `Lag2026!` | Employé | En attente d'approbation (connexion impossible) |
+| `noemie.gauthier@lag.ca` | `Lag2026!` | Employé | En attente d'approbation (connexion impossible) |
 
-Les comptes `admin`, `gestionnaire` et `employé` sont à retirer avant la remise finale.
+Projets : GEP-001 et SSR-001 (actifs), PSL-001 (en attente), MSC-001 (complété)
+et le modèle « Modèle - Application de bureau ».
 
 À savoir pendant les tests :
 - après **3 mots de passe erronés**, un compte est verrouillé ; l'admin le débloque dans
